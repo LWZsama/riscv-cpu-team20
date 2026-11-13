@@ -23,6 +23,7 @@ $RECYCLE.BIN/
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+!.vscode/format-systemverilog.el
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/*.code-snippets
