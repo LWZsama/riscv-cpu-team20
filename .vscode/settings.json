@@ -1,19 +1,27 @@
 {
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/compile_commands.json",
     "[systemverilog]": {
-        "editor.defaultFormatter": "bmpenuelas.systemverilog-formatter-vscode",
+        "editor.defaultFormatter": "jkillian.custom-local-formatters",
         "editor.formatOnSave": true,
         "editor.tabSize": 4,
         "editor.insertSpaces": true,
-        "editor.detectIndentation": false
+        "editor.detectIndentation": false,
+        "editor.rulers": [100]
     },
     "[verilog]": {
-        "editor.defaultFormatter": "bmpenuelas.systemverilog-formatter-vscode",
+        "editor.defaultFormatter": "jkillian.custom-local-formatters",
         "editor.formatOnSave": true,
         "editor.tabSize": 4,
         "editor.insertSpaces": true,
-        "editor.detectIndentation": false
+        "editor.detectIndentation": false,
+        "editor.rulers": [100]
     },
-    "systemverilogFormatter.commandLineArguments": "--indentation_spaces=4 --column_limit=100 --port_declarations_alignment=align --module_net_variable_alignment=align --named_port_alignment=align --named_parameter_alignment=align",
+    "customLocalFormatters.formatters": [
+        {
+            "command": "emacs --quick --batch --load .vscode/format-systemverilog.el ${tabSize} ${insertSpaces}",
+            "languages": ["systemverilog", "verilog"]
+        }
+    ],
     "ShortcutMenuBar.beautify": false,
     "ShortcutMenuBar.navigateBack": false,
     "ShortcutMenuBar.navigateForward": false,

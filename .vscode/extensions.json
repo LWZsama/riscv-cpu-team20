@@ -1,6 +1,7 @@
 {
     "recommendations": [
-        "bmpenuelas.systemverilog-formatter-vscode",
+        "ms-vscode.cpptools",
+        "jkillian.custom-local-formatters",
         "jerrygoyal.shortcut-menu-bar"
     ]
 }
