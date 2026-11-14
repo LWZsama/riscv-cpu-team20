@@ -1,4 +1,5 @@
 {
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/compile_commands.json",
     "[systemverilog]": {
         "editor.defaultFormatter": "jkillian.custom-local-formatters",
         "editor.formatOnSave": true,

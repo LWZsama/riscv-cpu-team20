@@ -11,6 +11,9 @@ GREEN=$(tput setaf 2)
 RED=$(tput setaf 1)
 RESET=$(tput sgr0)
 
+GTEST_CFLAGS=${GTEST_CFLAGS:-$(pkg-config --cflags gtest 2>/dev/null)}
+GTEST_LIBS=${GTEST_LIBS:-$(pkg-config --libs gtest 2>/dev/null)}
+
 # Variables
 passes=0
 fails=0
@@ -45,10 +48,17 @@ for file in "${files[@]}"; do
                 -y ${RTL_FOLDER} \
                 --prefix "Vdut" \
                 -o Vdut \
-                -LDFLAGS "-lgtest -lgtest_main -lpthread" \
+                -CFLAGS "-std=c++17 ${GTEST_CFLAGS}" \
+                -LDFLAGS "${GTEST_LIBS:--lgtest -lgtest_main -lpthread}" || {
+        ((fails++))
+        continue
+    }
 
     # Build C++ project with automatically generated Makefile
-    make -j -C obj_dir/ -f Vdut.mk
+    make -j -C obj_dir/ -f Vdut.mk || {
+        ((fails++))
+        continue
+    }
     
     # Run executable simulation file
     ./obj_dir/Vdut

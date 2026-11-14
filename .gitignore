@@ -99,6 +99,7 @@ gmon.out
 
 
 obj_dir/
+/tb/build/
 coverage.dat
 *.vcd
 *.vcd.gz
