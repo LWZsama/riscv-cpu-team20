@@ -24,16 +24,6 @@ public:
             top->eval();
         }
     }
-    void SetUp() override
-    {
-        top = std::make_unique<Vdut>();
-        initializeInputs();
-    }
-
-    void TearDown() override
-    {
-        top->final();
-    }
 };
 
 TEST_F(FetchTestbench, Reset)

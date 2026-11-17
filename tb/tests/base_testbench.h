@@ -16,29 +16,30 @@ class BaseTestbench : public ::testing::Test
 public:
     void SetUp() override
     {
-        top = std::make_unique<Vdut>();
-#ifndef __APPLE__
+        context = std::make_unique<VerilatedContext>();
+        context->traceEverOn(true);
+        top = std::make_unique<Vdut>(context.get());
         tfp = std::make_unique<VerilatedVcdC>();
-        Verilated::traceEverOn(true);
         top->trace(tfp.get(), 99);
         tfp->open("waveform.vcd");
-#endif
         initializeInputs();
     }
 
     void TearDown() override
     {
         top->final();
-#ifndef __APPLE__
         tfp->close();
-#endif
+        tfp.reset();
+        top.reset();
+        context.reset();
+        // Older Verilator releases retain the destroyed thread-local context.
+        Verilated::threadContextp(nullptr);
     }
 
     virtual void initializeInputs() = 0;
 
 protected:
+    std::unique_ptr<VerilatedContext> context;
     std::unique_ptr<Vdut> top;
-#ifndef __APPLE__
     std::unique_ptr<VerilatedVcdC> tfp;
-#endif
 };

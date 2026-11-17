@@ -49,6 +49,16 @@ for file in "${files[@]}"; do
     border=${border// /=}
     printf '\n%s\n%s\n%s\n' "$border" "$heading" "$border"
 
+    # Fetch and CPU tests need the ROM before any model is evaluated.
+    if [[ "$name" == "fetch" || "$name" == "top" ]]; then
+        ./compile.sh asm/program.S > "$build_log" 2>&1 || {
+            echo "${RED}Program compilation failed. Full log: $build_log${RESET}" >&2
+            tail -n 40 "$build_log" >&2
+            ((fails++))
+            continue
+        }
+    fi
+
     # Translate Verilog -> C++ including testbench
     verilator   -Wall --trace \
                 -cc "${RTL_FOLDER}/${name}.sv" \
@@ -58,7 +68,7 @@ for file in "${files[@]}"; do
                 --prefix "Vdut" \
                 -o Vdut \
                 -CFLAGS "-std=c++17 ${GTEST_CFLAGS}" \
-                -LDFLAGS "${GTEST_LIBS:--lgtest -lgtest_main -lpthread}" > "$build_log" 2>&1 || {
+                -LDFLAGS "${GTEST_LIBS:--lgtest -lgtest_main -lpthread}" >> "$build_log" 2>&1 || {
         echo "${RED}Verilator failed. Full log: $build_log${RESET}" >&2
         tail -n 40 "$build_log" >&2
         ((fails++))
