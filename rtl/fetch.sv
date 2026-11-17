@@ -1,8 +1,8 @@
 module fetch (
-    input logic clk,
-    input logic rst,
-    input logic pc_src,
-    input logic [31:0] imm_op,
+    input  logic        clk,
+    input  logic        rst,
+    input  logic        pc_src,
+    input  logic [31:0] imm_op,
     output logic [31:0] instr,
     output logic [31:0] pc
 );
@@ -10,12 +10,12 @@ module fetch (
     localparam logic [31:0] RESET_PC = 32'hBFC0_0000;
 
     always_ff @(posedge clk) begin
-    if (rst)
-        pc <= RESET_PC;
-    else if (pc_src)
-        pc <= pc + imm_op;
-    else
-        pc <= pc + 32'd4;
+        if (rst)
+            pc <= RESET_PC;
+        else if (pc_src)
+            pc <= pc + imm_op;
+        else
+            pc <= pc + 32'd4;
     end
 
     localparam int unsigned ROM_BYTES = 4096;
