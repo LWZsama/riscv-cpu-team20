@@ -1,0 +1,35 @@
+name: CPU CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - main
+      - lab4
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: CPU tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            binutils-riscv64-unknown-elf g++ libgtest-dev make pkg-config verilator
+
+      - name: Run unit and integration tests
+        working-directory: tb
+        run: ./doit.sh

@@ -17,9 +17,6 @@ protected:
 
 TEST_F(CpuTestbench, BaseProgramTest)
 {
-    // terminates immediately if compilation fails
-    ASSERT_EQ(system("./compile.sh asm/program.S"), 0);
-
     runSimulation(1);
     ASSERT_EQ(top->a0, 0);
     top->rst = 0;

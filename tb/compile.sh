@@ -2,6 +2,8 @@
 
 # Usage: ./compile.sh <file.s>
 
+set -euo pipefail
+
 # Default vars
 SCRIPT_DIR=$(dirname "$(realpath "$0")")
 output_file="../rtl/program.hex"
@@ -44,7 +46,7 @@ riscv64-unknown-elf-ld -melf32lriscv \
 riscv64-unknown-elf-objcopy -O binary \
                             -j .text "a.out.reloc" "a.bin"
 
-rm *dis 2>/dev/null
+rm *dis 2>/dev/null || true
 
 # This generates a disassembly file
 # Memory in wrong place, but makes it easier to read (should be main = 0xbfc00000)
