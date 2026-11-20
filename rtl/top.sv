@@ -22,6 +22,15 @@ module top #(
     logic [4:0]  rs1;
     logic [4:0]  rs2;
     logic [4:0]  rd;
+    logic [31:0] pc;
+    logic        illegal;
+    logic        retire_valid /* verilator public_flat_rd */ ;
+    logic [31:0] retire_pc /* verilator public_flat_rd */ ;
+    logic [31:0] retire_instr /* verilator public_flat_rd */ ;
+    logic [31:0] alu_out;
+    logic        retire_write /* verilator public_flat_rd */ ;
+    logic [4:0]  retire_rd /* verilator public_flat_rd */ ;
+    logic [31:0] retire_value /* verilator public_flat_rd */ ;
 
     // temporary compatibility adapter!!!
     assign alu_ctrl = (flow == cpu_types::BR_BNE) ? 2'b01 : 2'b00;
@@ -32,9 +41,7 @@ module top #(
         .pc_src_i (pc_src),
         .imm_op_i (imm_op),
         .instr_o  (instr),
-        /* verilator lint_off PINCONNECTEMPTY */
-        .pc_o     ()
-        /* verilator lint_on PINCONNECTEMPTY */
+        .pc_o     (pc)
     );
 
     decode my_decode (
@@ -46,8 +53,8 @@ module top #(
         .rs1_o           (rs1),
         .rs2_o           (rs2),
         .rd_o            (rd),
+        .illegal_o       (illegal),
         /* verilator lint_off PINCONNECTEMPTY */
-        .illegal_o       (),
         .use_rs1_o       (),
         .use_rs2_o       (),
         .wb_sel_o        (),
@@ -71,11 +78,36 @@ module top #(
         .imm_op_i    (imm_op),
         .eq_o        (eq),
         .a0_o        (a0),
-        /* verilator lint_off PINCONNECTEMPTY */
-        .alu_out_o   ()
-        /* verilator lint_on PINCONNECTEMPTY */
+        .alu_out_o   (alu_out)
     );
 
     assign pc_src = (flow == cpu_types::BR_BNE) && !eq;
+
+    always_ff @(posedge clk) begin
+        if (rst || illegal) begin
+            retire_valid <= 1'b0;
+            retire_pc    <= '0;
+            retire_instr <= '0;
+            retire_write <= 1'b0;
+            retire_rd    <= '0;
+            retire_value <= '0;
+        end
+        else begin
+            retire_valid <= 1'b1;
+            retire_pc    <= pc;
+            retire_instr <= instr;
+
+            if (reg_write && rd != 5'd0) begin
+                retire_write <= 1'b1;
+                retire_rd    <= rd;
+                retire_value <= alu_out;
+            end
+            else begin
+                retire_write <= 1'b0;
+                retire_rd    <= '0;
+                retire_value <= '0;
+            end
+        end
+    end
 
 endmodule
