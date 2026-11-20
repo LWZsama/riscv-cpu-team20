@@ -15,40 +15,40 @@ module top #(
     logic        eq;
 
     fetch my_fetch (
-        .clk    (clk),
-        .rst    (rst),
-        .pc_src (pc_src),
-        .imm_op (imm_op),
-        .instr  (instr),
+        .clk_i    (clk),
+        .rst_i    (rst),
+        .pc_src_i (pc_src),
+        .imm_op_i (imm_op),
+        .instr_o  (instr),
         /* verilator lint_off PINCONNECTEMPTY */
-        .pc     ()
+        .pc_o     ()
         /* verilator lint_on PINCONNECTEMPTY */
     );
 
     decode my_decode (
-        .instr     (instr),
-        .eq        (eq),
-        .reg_write (reg_write),
-        .alu_src   (alu_src),
-        .alu_ctrl  (alu_ctrl),
-        .imm_op    (imm_op),
-        .pc_src    (pc_src)
+        .instr_i     (instr),
+        .eq_i        (eq),
+        .reg_write_o (reg_write),
+        .alu_src_o   (alu_src),
+        .alu_ctrl_o  (alu_ctrl),
+        .imm_op_o    (imm_op),
+        .pc_src_o    (pc_src)
     );
 
     datapath my_datapath (
-        .clk       (clk),
-        .rst       (rst),
-        .rs1       (instr[19:15]),
-        .rs2       (instr[24:20]),
-        .rd        (instr[11:7]),
-        .reg_write (reg_write),
-        .alu_src   (alu_src),
-        .alu_ctrl  (alu_ctrl),
-        .imm_op    (imm_op),
-        .eq        (eq),
-        .a0        (a0),
+        .clk_i       (clk),
+        .rst_i       (rst),
+        .rs1_i       (instr[19:15]),
+        .rs2_i       (instr[24:20]),
+        .rd_i        (instr[11:7]),
+        .reg_write_i (reg_write),
+        .alu_src_i   (alu_src),
+        .alu_ctrl_i  (alu_ctrl),
+        .imm_op_i    (imm_op),
+        .eq_o        (eq),
+        .a0_o        (a0),
         /* verilator lint_off PINCONNECTEMPTY */
-        .alu_out   ()
+        .alu_out_o   ()
         /* verilator lint_on PINCONNECTEMPTY */
     );
 endmodule
