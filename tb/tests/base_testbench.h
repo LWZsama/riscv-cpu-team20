@@ -16,6 +16,8 @@ class BaseTestbench : public ::testing::Test
 public:
     void SetUp() override
     {
+        ASSERT_NO_FATAL_FAILURE(prepareFiles());
+
         context = std::make_unique<VerilatedContext>();
         context->traceEverOn(true);
         top = std::make_unique<Vdut>(context.get());
@@ -26,7 +28,11 @@ public:
     }
 
     void TearDown() override
-    {
+    {   
+        if (!top){
+            return;
+        }
+
         top->final();
         tfp->close();
         tfp.reset();
@@ -37,6 +43,7 @@ public:
     }
 
     virtual void initializeInputs() = 0;
+    virtual void prepareFiles() {}
 
 protected:
     std::unique_ptr<VerilatedContext> context;

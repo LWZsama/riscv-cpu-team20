@@ -1,33 +1,74 @@
-#include "testbench.h"
+#include "cpu_testbench.h"
 #include <cstdlib>
 
 #define CYCLES 10000
 
 unsigned int ticks = 0;
 
-class CpuTestbench : public Testbench
-{
-protected:
-    void initializeInputs() override
-    {
-        top->clk = 0;
-        top->rst = 1;
-    }
-};
-
 TEST_F(CpuTestbench, BaseProgramTest)
 {
-    runSimulation(1);
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
     ASSERT_EQ(top->a0, 0);
+
+    // no instructions should retire during reset
+    EXPECT_EQ(retireValid(), false);
+    EXPECT_EQ(retireWrite(), false);
+    EXPECT_EQ(retireRD(), 0);
+    EXPECT_EQ(retireValue(), 0);
+
     top->rst = 0;
 
     bool reseted = false;
     uint32_t previous = 0;
     bool success = false;
 
+    uint32_t previousPCOffset = 0;
+    int retireCount = 0;
+    bool sawFallthrough = false;
+
+    constexpr uint32_t expectedPCs[] = {
+        0x00, 0x04, 0x08, 0x0C,
+        0x10, 0x14, 0x0C
+    };
+
     for (int i = 0; i < CYCLES; i++)
     {
-        runSimulation(1);
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+
+        if (retireValid()) {
+            uint32_t currentPCOffset = retirePC() - 0xBFC00000u;
+
+            if (retireCount < 7) {
+                EXPECT_EQ(currentPCOffset, expectedPCs[retireCount]);
+            }
+            
+            if (previousPCOffset == 0x14 && currentPCOffset == 0x18) {
+                sawFallthrough = true;
+            }
+
+            previousPCOffset = currentPCOffset;
+            retireCount++;
+        }
+
+        if (i == 0){
+            // first instruction: addi t1, zero, 255
+            EXPECT_EQ(retireValid(), true);
+            EXPECT_EQ(retirePC(), 0xBFC00000u);
+            EXPECT_EQ(retireInstr(), 0x0FF00313u);
+
+            EXPECT_EQ(retireWrite(), true);
+            EXPECT_EQ(retireRD(), 6);
+            EXPECT_EQ(retireValue(), 255);
+        }
+
+        if (i == 5){
+            // first BNE: no register writeback
+            EXPECT_EQ(retireValid(), true);
+            EXPECT_EQ(retireWrite(), false);
+            EXPECT_EQ(retireRD(), 0);
+            EXPECT_EQ(retireValue(), 0);
+        }
+
         uint32_t current = top->a0;
 
         if (current == previous){
@@ -48,6 +89,10 @@ TEST_F(CpuTestbench, BaseProgramTest)
         }
         previous = current;
     }
+
+    EXPECT_TRUE(sawFallthrough) << "BNE never fell through from 0x14 to 0x18";
+
+    EXPECT_GE(retireCount, 7) << "Fewer than 7 instructions retired";
     
     if (!success)
     {

@@ -1,61 +1,48 @@
 #!/bin/bash
 
-# Usage: ./compile.sh <file.s>
+# Usage: ./compile.sh <source> [output.hex]
+
+# this script was improved with AI assistance (OpenAI GPT-6.2 Sol)
 
 set -euo pipefail
 
-# Default vars
-SCRIPT_DIR=$(dirname "$(realpath "$0")")
-output_file="../rtl/program.hex"
-
-# Handle terminal arguments
-if [[ $# -eq 0 ]]; then
-    echo "Usage: ./compile.sh <file.s>"
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+    printf 'Usage: %s <source> [output.hex]\n' "$0" >&2
     exit 1
 fi
 
-input_file=$1
-basename=$(basename "$input_file" | sed 's/\.[^.]*$//')
-parent=$(dirname "$input_file")
-file_extension="${input_file##*.}"
+input_file="$1"
+output_file="${2:-../rtl/program.hex}"
+source_name="${input_file##*/}"
+disassembly="${source_name%.*}.dis"
+work_dir=$(mktemp -d)
+trap 'rm -rf -- "$work_dir"' EXIT
 
 # Compile the C code if necessary.
-if [ $file_extension == "c" ]; then
-    # IMPORTANT: MUST NOT OPTIMIZE COMPILER! Or instructions could be lost!
+if [[ "$input_file" == *.c ]]; then
+    # Keep the generated instructions for the reference tests.
     riscv64-unknown-elf-gcc -S -g -O0 -fno-builtin -static \
                             -march=rv32im -mabi=ilp32 \
-                            -o "${basename}.s" $input_file \
+                            -o "$work_dir/program.s" "$input_file" \
                             -Wno-unused-result
-    # To get test case 24 passing, you need to modify ^^^^
-    input_file="${basename}.s"
+    input_file="$work_dir/program.s"
 fi
 
 riscv64-unknown-elf-as -R -march=rv32im -mabi=ilp32 \
-                        -o "a.out" "${input_file}"
-
-# Remove the .s file if necessary
-if [ $file_extension == "c" ]; then
-    rm ${input_file}
-fi
+                        -o "$work_dir/program.o" "$input_file"
 
 riscv64-unknown-elf-ld -melf32lriscv \
                         -e 0xBFC00000 \
                         -Ttext 0xBFC00000 \
-                        -o "a.out.reloc" "a.out"
+                        -o "$work_dir/program.elf" "$work_dir/program.o"
 
 riscv64-unknown-elf-objcopy -O binary \
-                            -j .text "a.out.reloc" "a.bin"
+                            -j .text "$work_dir/program.elf" "$work_dir/program.bin"
 
-rm *dis 2>/dev/null || true
-
-# This generates a disassembly file
-# Memory in wrong place, but makes it easier to read (should be main = 0xbfc00000)
+# Generate the disassembly and byte-oriented HEX before writing either output.
 riscv64-unknown-elf-objdump -f -d --source -m riscv \
-                            a.out.reloc > ${SCRIPT_DIR}/${basename}.dis
+                            "$work_dir/program.elf" > "$work_dir/program.dis"
+od -v -An -t x1 "$work_dir/program.bin" | tr -s '\n' | awk '{$1=$1};1' > "$work_dir/program.hex"
 
-# Formats into a hex file
-od -v -An -t x1 "a.bin" | tr -s '\n' | awk '{$1=$1};1' > "${output_file}"
-
-rm "a.out.reloc"
-rm "a.out"
-rm "a.bin"
+cat "$work_dir/program.dis" > "$disassembly"
+cat "$work_dir/program.hex" > "$output_file"
