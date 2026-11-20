@@ -1,3 +1,5 @@
+`include "cpu_types.svh"
+
 module top #(
     DATA_WIDTH = 32
 ) (
@@ -13,6 +15,10 @@ module top #(
     logic        alu_src;
     logic [1:0]  alu_ctrl;
     logic        eq;
+    logic [3:0]  flow;
+    logic [4:0]  rs1;
+    logic [4:0]  rs2;
+    logic [4:0]  rd;
 
     fetch my_fetch (
         .clk_i    (clk),
@@ -27,20 +33,27 @@ module top #(
 
     decode my_decode (
         .instr_i     (instr),
-        .eq_i        (eq),
-        .reg_write_o (reg_write),
-        .alu_src_o   (alu_src),
+        .write_rd_o  (reg_write),
+        .src_b_imm_o (alu_src),
         .alu_ctrl_o  (alu_ctrl),
-        .imm_op_o    (imm_op),
-        .pc_src_o    (pc_src)
+        .imm_o       (imm_op),
+        .flow_o      (flow),
+        .rs1_o       (rs1),
+        .rs2_o       (rs2),
+        .rd_o        (rd),
+        /* verilator lint_off PINCONNECTEMPTY */
+        .illegal_o   (),
+        .use_rs1_o   (),
+        .use_rs2_o   ()
+        /* verilator lint_on PINCONNECTEMPTY */
     );
 
     datapath my_datapath (
         .clk_i       (clk),
         .rst_i       (rst),
-        .rs1_i       (instr[19:15]),
-        .rs2_i       (instr[24:20]),
-        .rd_i        (instr[11:7]),
+        .rs1_i       (rs1),
+        .rs2_i       (rs2),
+        .rd_i        (rd),
         .reg_write_i (reg_write),
         .alu_src_i   (alu_src),
         .alu_ctrl_i  (alu_ctrl),
@@ -51,4 +64,7 @@ module top #(
         .alu_out_o   ()
         /* verilator lint_on PINCONNECTEMPTY */
     );
+
+    assign pc_src = (flow == cpu_types::BR_BNE) && !eq;
+
 endmodule

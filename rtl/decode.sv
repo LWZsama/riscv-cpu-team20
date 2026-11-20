@@ -1,13 +1,20 @@
+`include "cpu_types.svh"
+
 module decode (
     /* verilator lint_off UNUSEDSIGNAL */
-    input logic [31:0] instr_i,
+    input  logic [31:0] instr_i,
     /* verilator lint_on UNUSEDSIGNAL */
-    input  logic        eq_i,
-    output logic        reg_write_o,
-    output logic        alu_src_o,
-    output logic [ 1:0] alu_ctrl_o,
-    output logic [31:0] imm_op_o,
-    output logic        pc_src_o
+    output logic        write_rd_o,
+    output logic        src_b_imm_o,
+    output logic [1:0]  alu_ctrl_o,
+    output logic [31:0] imm_o,
+    output logic [3:0]  flow_o,
+    output logic [4:0]  rs1_o,
+    output logic [4:0]  rs2_o,
+    output logic [4:0]  rd_o,
+    output logic        illegal_o,
+    output logic        use_rs1_o,
+    output logic        use_rs2_o
 );
 
     logic [6:0] opcode;
@@ -19,19 +26,20 @@ module decode (
     localparam logic [6:0] OP_I_TYPE = 7'b0010011;
     localparam logic [6:0] OP_B_TYPE = 7'b1100011;
 
-    logic imm_src;
-    logic is_valid_instr;
-    logic branch_ne;    // to identify bne
-
-    // control
+    // control with sign extension
     always_comb begin
         // default values
-        reg_write_o = 1'b0;
-        alu_src_o = 1'b0;
-        alu_ctrl_o = 2'b0;
-        imm_src = 1'b0;
-        is_valid_instr = 1'b0;
-        branch_ne = 1'b0;
+        write_rd_o  = 1'b0;
+        src_b_imm_o = 1'b0;
+        alu_ctrl_o  = 2'b0;
+        imm_o       = '0;
+        flow_o      = cpu_types::BR_NONE;
+        illegal_o   = 1'b1; // illegal by default
+        rs1_o       = '0;
+        rs2_o       = '0;
+        rd_o        = '0;
+        use_rs1_o   = 1'b0;
+        use_rs2_o   = 1'b0;
 
         case (opcode)
             /*
@@ -55,11 +63,13 @@ module decode (
                 case (funct3)
                     3'b000: begin
                         // ADDI
-                        reg_write_o = 1'b1;
-                        alu_src_o = 1'b1;
-                        alu_ctrl_o = 2'b00;
-                        imm_src = 1'b0;
-                        is_valid_instr = 1'b1;
+                        write_rd_o  = 1'b1;
+                        src_b_imm_o = 1'b1;
+                        alu_ctrl_o  = 2'b00;
+                        imm_o       = {{20{instr_i[31]}}, instr_i[31:20]};
+                        illegal_o   = 1'b0;
+                        use_rs1_o   = 1'b1;
+                        use_rs2_o   = 1'b0;
                     end
 
                     3'b010: begin
@@ -74,50 +84,36 @@ module decode (
             OP_B_TYPE: begin
                 case (funct3)
                     3'b001: begin
-                        branch_ne = 1'b1;
-                        reg_write_o = 1'b0;
-                        alu_src_o = 1'b0;
-                        alu_ctrl_o = 2'b01;
-                        imm_src = 1'b1;
-                        is_valid_instr = 1'b1;
+                        // BNE
+                        flow_o      = cpu_types::BR_BNE;
+                        write_rd_o  = 1'b0;
+                        src_b_imm_o = 1'b0;
+                        alu_ctrl_o  = 2'b01;
+                        imm_o = {
+                            {19{instr_i[31]}},
+                            instr_i[31],
+                            instr_i[7],
+                            instr_i[30:25],
+                            instr_i[11:8],
+                            1'b0
+                        };
+                        illegal_o = 1'b0;
+                        use_rs1_o = 1'b1;
+                        use_rs2_o = 1'b1;
                     end
 
                     default: ;
                 endcase
             end
-
             default: ;
         endcase
 
-    end
-
-    // sign extension
-    always_comb begin
-        // default value
-        imm_op_o = 32'b0;
-
-        if (is_valid_instr == 1'b1) begin
-            case (imm_src)
-                // I-type
-                1'b0: begin
-                    imm_op_o = {{20{instr_i[31]}}, instr_i[31:20]};
-                end
-
-                // B-type
-                1'b1: begin
-                    imm_op_o = {
-                        {19{instr_i[31]}},
-                        instr_i[31],
-                        instr_i[7],
-                        instr_i[30:25],
-                        instr_i[11:8],
-                        1'b0
-                    };
-                end
-            endcase
+        if (!illegal_o) begin
+            rs1_o = instr_i[19:15];
+            rs2_o = instr_i[24:20];
+            rd_o  = instr_i[11:7];
         end
-    end
 
-    assign pc_src_o = branch_ne && !eq_i;
+    end
 
 endmodule
