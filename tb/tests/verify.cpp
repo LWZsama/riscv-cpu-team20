@@ -17,7 +17,7 @@ protected:
 
 TEST_F(CpuTestbench, BaseProgramTest)
 {
-    runSimulation(1);
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
     ASSERT_EQ(top->a0, 0);
     top->rst = 0;
 
@@ -27,7 +27,7 @@ TEST_F(CpuTestbench, BaseProgramTest)
 
     for (int i = 0; i < CYCLES; i++)
     {
-        runSimulation(1);
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
         uint32_t current = top->a0;
 
         if (current == previous){

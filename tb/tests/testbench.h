@@ -2,15 +2,11 @@
 
 #include "base_testbench.h"
 
-/**
- * Class only exists because top->clk is not always accessible in the testbench,
- * and will otherwise not compile.
- */
 class Testbench : public BaseTestbench
 {
 public:
     // Runs the simulation for a clock cycle, evaluates the DUT, dumps waveform.
-    void runSimulation(int cycles = 1)
+    void runSimulation(CData& clock, int cycles = 1)
     {
         for (int i = 0; i < cycles; i++)
         {
@@ -18,13 +14,13 @@ public:
             {
                 top->eval();
                 tfp->dump(2 * ticks + clk);
-                top->clk = !top->clk;
+                clock = !clock;
             }
             ticks++;
 
             if (context->gotFinish())
             {
-                exit(0);
+                FAIL() << "Simulation ended before the test completed";
             }
         }
     }
