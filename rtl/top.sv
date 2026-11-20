@@ -20,6 +20,9 @@ module top #(
     logic [4:0]  rs2;
     logic [4:0]  rd;
 
+    // temporary compatibility adapter!!!
+    assign alu_ctrl = (flow == cpu_types::BR_BNE) ? 2'b01 : 2'b00;
+
     fetch my_fetch (
         .clk_i    (clk),
         .rst_i    (rst),
@@ -32,19 +35,24 @@ module top #(
     );
 
     decode my_decode (
-        .instr_i     (instr),
-        .write_rd_o  (reg_write),
-        .src_b_imm_o (alu_src),
-        .alu_ctrl_o  (alu_ctrl),
-        .imm_o       (imm_op),
-        .flow_o      (flow),
-        .rs1_o       (rs1),
-        .rs2_o       (rs2),
-        .rd_o        (rd),
+        .instr_i         (instr),
+        .write_rd_o      (reg_write),
+        .src_b_imm_o     (alu_src),
+        .imm_o           (imm_op),
+        .flow_o          (flow),
+        .rs1_o           (rs1),
+        .rs2_o           (rs2),
+        .rd_o            (rd),
         /* verilator lint_off PINCONNECTEMPTY */
-        .illegal_o   (),
-        .use_rs1_o   (),
-        .use_rs2_o   ()
+        .illegal_o       (),
+        .use_rs1_o       (),
+        .use_rs2_o       (),
+        .wb_sel_o        (),
+        .alu_op_o        (),
+        .src_a_pc_o      (),
+        .mem_kind_o      (),
+        .size_o          (),
+        .unsigned_load_o ()
         /* verilator lint_on PINCONNECTEMPTY */
     );
 

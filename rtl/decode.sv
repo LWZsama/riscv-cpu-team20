@@ -6,7 +6,7 @@ module decode (
     /* verilator lint_on UNUSEDSIGNAL */
     output logic        write_rd_o,
     output logic        src_b_imm_o,
-    output logic [1:0]  alu_ctrl_o,
+    output logic [3:0]  alu_op_o,
     output logic [31:0] imm_o,
     output logic [3:0]  flow_o,
     output logic [4:0]  rs1_o,
@@ -14,7 +14,12 @@ module decode (
     output logic [4:0]  rd_o,
     output logic        illegal_o,
     output logic        use_rs1_o,
-    output logic        use_rs2_o
+    output logic        use_rs2_o,
+    output logic [2:0]  wb_sel_o,
+    output logic        src_a_pc_o,
+    output logic [1:0]  mem_kind_o,
+    output logic [1:0]  size_o,
+    output logic        unsigned_load_o
 );
 
     logic [6:0] opcode;
@@ -29,17 +34,22 @@ module decode (
     // control with sign extension
     always_comb begin
         // default values
-        write_rd_o  = 1'b0;
-        src_b_imm_o = 1'b0;
-        alu_ctrl_o  = 2'b0;
-        imm_o       = '0;
-        flow_o      = cpu_types::BR_NONE;
-        illegal_o   = 1'b1; // illegal by default
-        rs1_o       = '0;
-        rs2_o       = '0;
-        rd_o        = '0;
-        use_rs1_o   = 1'b0;
-        use_rs2_o   = 1'b0;
+        write_rd_o      = 1'b0;
+        src_b_imm_o     = 1'b0;
+        imm_o           = '0;
+        flow_o          = cpu_types::BR_NONE;
+        illegal_o       = 1'b1; // illegal by default
+        rs1_o           = '0;
+        rs2_o           = '0;
+        rd_o            = '0;
+        use_rs1_o       = 1'b0;
+        use_rs2_o       = 1'b0;
+        wb_sel_o        = cpu_types::WB_NONE;
+        alu_op_o        = '0;
+        src_a_pc_o      = 1'b0;
+        mem_kind_o      = cpu_types::MEM_NONE;
+        size_o          = '0;
+        unsigned_load_o = 1'b0;
 
         case (opcode)
             /*
@@ -65,11 +75,12 @@ module decode (
                         // ADDI
                         write_rd_o  = 1'b1;
                         src_b_imm_o = 1'b1;
-                        alu_ctrl_o  = 2'b00;
                         imm_o       = {{20{instr_i[31]}}, instr_i[31:20]};
                         illegal_o   = 1'b0;
                         use_rs1_o   = 1'b1;
                         use_rs2_o   = 1'b0;
+                        wb_sel_o    = cpu_types::WB_ALU;
+                        alu_op_o    = cpu_types::ALU_ADD;
                     end
 
                     3'b010: begin
@@ -88,7 +99,6 @@ module decode (
                         flow_o      = cpu_types::BR_BNE;
                         write_rd_o  = 1'b0;
                         src_b_imm_o = 1'b0;
-                        alu_ctrl_o  = 2'b01;
                         imm_o = {
                             {19{instr_i[31]}},
                             instr_i[31],
@@ -100,6 +110,7 @@ module decode (
                         illegal_o = 1'b0;
                         use_rs1_o = 1'b1;
                         use_rs2_o = 1'b1;
+                        wb_sel_o  = cpu_types::WB_NONE;
                     end
 
                     default: ;

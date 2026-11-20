@@ -24,7 +24,7 @@ TEST_F(DecodeTestbench, PositiveADDITest)
 
     EXPECT_EQ(top->write_rd_o, 1);
     EXPECT_EQ(top->src_b_imm_o, 1);
-    EXPECT_EQ(top->alu_ctrl_o, 0);
+    EXPECT_EQ(top->alu_op_o, 0);
     EXPECT_EQ(top->imm_o, 0x00000001);
     EXPECT_EQ(top->flow_o, 0);
     EXPECT_EQ(top->rs1_o, 11);
@@ -32,6 +32,11 @@ TEST_F(DecodeTestbench, PositiveADDITest)
     EXPECT_EQ(top->rd_o, 11);
     EXPECT_EQ(top->use_rs1_o, 1);
     EXPECT_EQ(top->use_rs2_o, 0);
+    EXPECT_EQ(top->wb_sel_o, 1);
+    EXPECT_EQ(top->src_a_pc_o, 0);
+    EXPECT_EQ(top->mem_kind_o, 0);
+    EXPECT_EQ(top->size_o, 0);
+    EXPECT_EQ(top->unsigned_load_o, 0);
 }
 
 TEST_F(DecodeTestbench, NegativeADDITest)
@@ -43,11 +48,16 @@ TEST_F(DecodeTestbench, NegativeADDITest)
 
     EXPECT_EQ(top->write_rd_o, 1);
     EXPECT_EQ(top->src_b_imm_o, 1);
-    EXPECT_EQ(top->alu_ctrl_o, 0);
+    EXPECT_EQ(top->alu_op_o, 0);
     EXPECT_EQ(top->imm_o, 0xFFFFFFFF);
     EXPECT_EQ(top->flow_o, 0); 
     EXPECT_EQ(top->use_rs1_o, 1);
     EXPECT_EQ(top->use_rs2_o, 0);
+    EXPECT_EQ(top->wb_sel_o, 1);
+    EXPECT_EQ(top->src_a_pc_o, 0);
+    EXPECT_EQ(top->mem_kind_o, 0);
+    EXPECT_EQ(top->size_o, 0);
+    EXPECT_EQ(top->unsigned_load_o, 0);
 }
 
 TEST_F(DecodeTestbench, InvalidInstrTest)
@@ -60,11 +70,16 @@ TEST_F(DecodeTestbench, InvalidInstrTest)
     EXPECT_EQ(top->illegal_o, 0);
     EXPECT_EQ(top->write_rd_o, 1);
     EXPECT_EQ(top->src_b_imm_o, 1);
-    EXPECT_EQ(top->alu_ctrl_o, 0);
+    EXPECT_EQ(top->alu_op_o, 0);
     EXPECT_EQ(top->imm_o, 0x00000001);
     EXPECT_EQ(top->flow_o, 0);
     EXPECT_EQ(top->use_rs1_o, 1);
     EXPECT_EQ(top->use_rs2_o, 0);
+    EXPECT_EQ(top->wb_sel_o, 1);
+    EXPECT_EQ(top->src_a_pc_o, 0);
+    EXPECT_EQ(top->mem_kind_o, 0);
+    EXPECT_EQ(top->size_o, 0);
+    EXPECT_EQ(top->unsigned_load_o, 0);
 
     // invalid instruction
     top->instr_i = 0xFFFFFFFFu;
@@ -74,7 +89,7 @@ TEST_F(DecodeTestbench, InvalidInstrTest)
     EXPECT_EQ(top->illegal_o, 1);
     EXPECT_EQ(top->write_rd_o, 0);
     EXPECT_EQ(top->src_b_imm_o, 0);
-    EXPECT_EQ(top->alu_ctrl_o, 0);
+    EXPECT_EQ(top->alu_op_o, 0);
     EXPECT_EQ(top->imm_o, 0x00000000);
     EXPECT_EQ(top->flow_o, 0); 
     EXPECT_EQ(top->rs1_o, 0);
@@ -82,6 +97,11 @@ TEST_F(DecodeTestbench, InvalidInstrTest)
     EXPECT_EQ(top->rd_o, 0);
     EXPECT_EQ(top->use_rs1_o, 0);
     EXPECT_EQ(top->use_rs2_o, 0);
+    EXPECT_EQ(top->wb_sel_o, 0);
+    EXPECT_EQ(top->src_a_pc_o, 0);
+    EXPECT_EQ(top->mem_kind_o, 0);
+    EXPECT_EQ(top->size_o, 0);
+    EXPECT_EQ(top->unsigned_load_o, 0);
 }
 
 TEST_F(DecodeTestbench, UnsupportedITypeInstrTest)
@@ -93,11 +113,16 @@ TEST_F(DecodeTestbench, UnsupportedITypeInstrTest)
 
     EXPECT_EQ(top->write_rd_o, 1);
     EXPECT_EQ(top->src_b_imm_o, 1);
-    EXPECT_EQ(top->alu_ctrl_o, 0);
+    EXPECT_EQ(top->alu_op_o, 0);
     EXPECT_EQ(top->imm_o, 0x00000001);
     EXPECT_EQ(top->flow_o, 0);
     EXPECT_EQ(top->use_rs1_o, 1);
     EXPECT_EQ(top->use_rs2_o, 0);
+    EXPECT_EQ(top->wb_sel_o, 1);
+    EXPECT_EQ(top->src_a_pc_o, 0);
+    EXPECT_EQ(top->mem_kind_o, 0);
+    EXPECT_EQ(top->size_o, 0);
+    EXPECT_EQ(top->unsigned_load_o, 0);
 
     // unsupported SLLI instruction
     // should be replaced by another unsupported intruction
@@ -108,11 +133,16 @@ TEST_F(DecodeTestbench, UnsupportedITypeInstrTest)
 
     EXPECT_EQ(top->write_rd_o, 0);
     EXPECT_EQ(top->src_b_imm_o, 0);
-    EXPECT_EQ(top->alu_ctrl_o, 0);
+    EXPECT_EQ(top->alu_op_o, 0);
     EXPECT_EQ(top->imm_o, 0x00000000);
     EXPECT_EQ(top->flow_o, 0);
     EXPECT_EQ(top->use_rs1_o, 0);
     EXPECT_EQ(top->use_rs2_o, 0);
+    EXPECT_EQ(top->wb_sel_o, 0);
+    EXPECT_EQ(top->src_a_pc_o, 0);
+    EXPECT_EQ(top->mem_kind_o, 0);
+    EXPECT_EQ(top->size_o, 0);
+    EXPECT_EQ(top->unsigned_load_o, 0);
 }
 
 TEST_F(DecodeTestbench, BNETest)
@@ -123,11 +153,16 @@ TEST_F(DecodeTestbench, BNETest)
 
     EXPECT_EQ(top->write_rd_o, 0);
     EXPECT_EQ(top->src_b_imm_o, 0);
-    EXPECT_EQ(top->alu_ctrl_o, 1);
+    EXPECT_EQ(top->alu_op_o, 0);
     EXPECT_EQ(top->imm_o, 0xFFFFFFF8);
     EXPECT_EQ(top->flow_o, 1);
     EXPECT_EQ(top->use_rs1_o, 1);
     EXPECT_EQ(top->use_rs2_o, 1);
+    EXPECT_EQ(top->wb_sel_o, 0);
+    EXPECT_EQ(top->src_a_pc_o, 0);
+    EXPECT_EQ(top->mem_kind_o, 0);
+    EXPECT_EQ(top->size_o, 0);
+    EXPECT_EQ(top->unsigned_load_o, 0);
 }
 
 int main(int argc, char **argv)
