@@ -5,6 +5,9 @@ module top #(
 ) (
     input  logic                  clk,
     input  logic                  rst,
+    /* verilator lint_off UNUSEDSIGNAL */
+    input  logic                  trigger,
+    /* verilator lint_on UNUSEDSIGNAL */
     output logic [DATA_WIDTH-1:0] a0
 );
 

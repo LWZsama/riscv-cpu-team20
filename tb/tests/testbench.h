@@ -1,6 +1,9 @@
 #pragma once
 
 #include "base_testbench.h"
+#include <cstdlib>
+#include <filesystem>
+#include <string>
 
 class Testbench : public BaseTestbench
 {
@@ -25,9 +28,20 @@ public:
         }
     }
 
-    void compile(const std::string &program)
+    int compile(const std::string &program)
     {
-        // Compile
-        system(("./compile.sh " + program).c_str());
+        namespace fs = std::filesystem;
+
+        const fs::path tb_dir =
+            fs::path(__FILE__).parent_path().parent_path();
+
+        const fs::path script = tb_dir / "compile.sh";
+        const fs::path source = tb_dir / program;
+
+        const std::string command =
+            "\"" + script.string() + "\" \"" +
+            source.string() + "\" program.hex";
+
+        return std::system(command.c_str());
     }
 };

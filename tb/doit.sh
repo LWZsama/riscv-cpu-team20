@@ -3,6 +3,8 @@
 # This script runs the testbench
 # Usage: ./doit.sh [test.cpp ...]
 
+# this script was improved with AI assistance (OpenAI GPT-6.2 Sol)
+
 # Constants
 script_path=$(realpath "$0") || exit 1
 SCRIPT_DIR=$(dirname "$script_path")
@@ -68,7 +70,7 @@ for file in "${files[@]}"; do
     printf '\n%s\n%s\n%s\n' "$border" "$heading" "$border"
 
     # Keep the legacy Fetch ROM path alongside the local program image.
-    if [[ "$name" == "fetch" || "$name" == "top" ]]; then
+    if [[ "$name" == "fetch" ]]; then
         (
             cd "$run_dir" &&
             "$SCRIPT_DIR/compile.sh" "$SCRIPT_DIR/asm/program.S" program.hex &&

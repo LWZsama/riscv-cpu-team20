@@ -2,6 +2,8 @@
 
 # Usage: ./compile.sh <source> [output.hex]
 
+# this script was improved with AI assistance (OpenAI GPT-6.2 Sol)
+
 set -euo pipefail
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then

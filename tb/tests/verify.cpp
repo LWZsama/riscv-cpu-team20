@@ -1,23 +1,13 @@
-#include "testbench.h"
+#include "cpu_testbench.h"
 #include <cstdlib>
 
 #define CYCLES 10000
 
 unsigned int ticks = 0;
 
-class CpuTestbench : public Testbench
-{
-protected:
-    void initializeInputs() override
-    {
-        top->clk = 0;
-        top->rst = 1;
-    }
-};
-
 TEST_F(CpuTestbench, BaseProgramTest)
 {
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
     ASSERT_EQ(top->a0, 0);
     top->rst = 0;
 
