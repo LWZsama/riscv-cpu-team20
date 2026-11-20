@@ -2,6 +2,7 @@
 `define CPU_TYPES_SVH
 
 package cpu_types;
+    /* verilator lint_off UNUSEDPARAM */
 
     // ALU operations
     localparam logic [3:0] ALU_ADD  = 4'd0;
@@ -43,6 +44,7 @@ package cpu_types;
     localparam logic [1:0] SIZE_HALF = 2'd1;
     localparam logic [1:0] SIZE_WORD = 2'd2;
 
+    /* verilator lint_on UNUSEDPARAM */
 
     typedef struct packed {
         // register addresses, 5-bit, x0...x31
