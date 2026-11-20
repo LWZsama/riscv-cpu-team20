@@ -5,6 +5,7 @@
 ;; Use the standard Verilog mode to keep handwritten expression line breaks.
 (require 'verilog-mode)
 (require 'align)
+(require 'rx)
 
 (defun sv-format-opaque-line-p ()
   "Whether indentation would change a comment or a continued string."
@@ -53,6 +54,31 @@
         (goto-char marker)
         (indent-to (1+ column))))))
 
+(defun sv-format-align-parameter-initializers (start end)
+  "Align initializer operators in the parameter declaration group from START to END."
+  (save-excursion
+    (goto-char start)
+    (let (initializers)
+      (while (< (point) end)
+        (let ((limit (line-end-position))
+              (depth (car (syntax-ppss)))
+              delimiter)
+          ;; Skip nested expressions and stop before a separator or escaped name.
+          (while (and (not delimiter)
+                      (re-search-forward (rx (any "=,;)]}\\")) limit t))
+            (let* ((position (match-beginning 0))
+                   (state (save-excursion (syntax-ppss position))))
+              (when (and (not (nth 8 state))
+                         (or (= depth (car state))
+                             (eq (char-after position) ?\\)))
+                (setq delimiter position))))
+          (when (and delimiter (eq (char-after delimiter) ?=))
+            (push (copy-marker delimiter t) initializers)))
+        (forward-line 1))
+      (when (cdr initializers)
+        (sv-format-align-columns initializers))
+      (mapc (lambda (marker) (set-marker marker nil)) initializers))))
+
 (let* ((width (max 1 (string-to-number (or (pop command-line-args-left) "4"))))
        (spaces (not (equal (pop command-line-args-left) "false")))
        (inhibit-message t)
@@ -98,6 +124,8 @@
                 (push-mark start t t)
                 (verilog-pretty-declarations t)
                 (deactivate-mark)
+                (when (eq (cadr key) 'parameter)
+                  (sv-format-align-parameter-initializers start end))
                 (goto-char end)
                 (set-marker end nil)))))))
 
