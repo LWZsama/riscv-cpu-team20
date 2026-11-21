@@ -3,6 +3,8 @@
 ;; Requires GNU Emacs (macOS: brew install emacs).
 ;; Custom Local Formatters passes the editor's tab size and insertSpaces setting.
 ;; Use the standard Verilog mode to keep handwritten expression line breaks.
+;; This tool is fully developed by AI (OpenAI GPT-6.1 Sol)
+
 (require 'verilog-mode)
 (require 'align)
 (require 'rx)
@@ -116,8 +118,8 @@
 (defconst sv-format-identifier-re
   (rx (any "A-Za-z_") (* (any "A-Za-z0-9_$"))))
 
-(defun sv-format-blocking-assignment-position ()
-  "Return the position of the = in a standalone single-line blocking assignment."
+(defun sv-format-assignment-position ()
+  "Return the position of the = or <= operator in a standalone single-line assignment."
   (save-excursion
     (back-to-indentation)
     (let ((start (point))
@@ -131,7 +133,7 @@
                      (eq (char-after) ?\{)))
         (when (looking-at sv-format-identifier-re)
           (goto-char (match-end 0)))
-        ;; Skip balanced selections and concatenations before looking for =.
+        ;; Skip balanced selections and concatenations before looking for the operator.
         (while (progn
                  (skip-chars-forward " \t" limit)
                  (cond
@@ -143,7 +145,7 @@
                    (goto-char (match-end 0))))))
         (let ((operator (point))
               (operator-state (syntax-ppss)))
-          (when (and (looking-at "=[^=\n]")
+          (when (and (looking-at (rx (optional "<") "=" (not (any "=\n"))))
                      (zerop (car operator-state))
                      (not (nth 8 operator-state))
                      (not (save-excursion (search-backward "\\" start t)))
@@ -155,21 +157,23 @@
                          (zerop (car (syntax-ppss))))
                 operator))))))))
 
-(defun sv-format-align-blocking-assignments ()
-  "Align = in a group of blocking assignments at the same indentation."
+(defun sv-format-align-assignments ()
+  "Align groups of assignments that share an operator and indentation."
   (save-excursion
     (goto-char (point-min))
     (while (not (eobp))
-      (let ((operator (sv-format-blocking-assignment-position)))
+      (let ((operator (sv-format-assignment-position)))
         (if (not operator)
             (forward-line 1)
           (let ((indentation (current-indentation))
+                (operator-character (char-after operator))
                 (operators (list (copy-marker operator t))))
             (forward-line 1)
             (sv-format-forward-alignment-group
              (lambda ()
                (when (and (= indentation (current-indentation))
-                          (setq operator (sv-format-blocking-assignment-position)))
+                          (setq operator (sv-format-assignment-position))
+                          (eq operator-character (char-after operator)))
                  (push (copy-marker operator t) operators))))
             (when (cdr operators)
               (save-excursion
@@ -279,5 +283,5 @@
                 (align-regexp start end connection 1 1 nil)
                 (goto-char end)
                 (set-marker end nil)))))))
-    (sv-format-align-blocking-assignments)
+    (sv-format-align-assignments)
     (princ (buffer-string))))
