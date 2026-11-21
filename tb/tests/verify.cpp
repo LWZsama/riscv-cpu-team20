@@ -14,6 +14,15 @@ protected:
     }
 };
 
+class MisalignedBranchTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/misaligned_branch.S";
+    }
+};
+
 TEST_F(CpuTestbench, BaseProgramTest)
 {
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
@@ -142,6 +151,34 @@ TEST_F(IllegalInstrTestbench, IllegalInstruction)
     EXPECT_EQ(fault(), false);
     EXPECT_EQ(faultCode(), 0);
     EXPECT_EQ(faultPC(), 0);
+}
+
+TEST_F(MisalignedBranchTestbench, MisalignedBranch)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    // 1. addi x1, x0, 1
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(fault(), false);
+    EXPECT_EQ(retireValid(), true);
+
+    // 2. misaligned BNE
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(fault(), true);
+    EXPECT_EQ(faultCode(), 2);
+    EXPECT_EQ(faultPC(), 0xBFC00004u);
+    EXPECT_EQ(retireValid(), false);
+    EXPECT_EQ(retireWrite(), false);
+    EXPECT_EQ(retireValue(), 0u);
+
+    // 3. fault must remain
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(top->a0, 0);
+    EXPECT_EQ(fault(), true);
+    EXPECT_EQ(faultCode(), 2);
+    EXPECT_EQ(faultPC(), 0xBFC00004u);
+    EXPECT_EQ(retireValid(), false);
 }
 
 // Note this is how we are going to test your CPU. Do not worry about this for
