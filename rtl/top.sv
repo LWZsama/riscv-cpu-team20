@@ -45,7 +45,8 @@ module top #(
         .pc_src_i (pc_src),
         .imm_op_i (imm_op),
         .instr_o  (instr),
-        .pc_o     (pc)
+        .pc_o     (pc),
+        .en_i     (can_commit)
     );
 
     decode my_decode (

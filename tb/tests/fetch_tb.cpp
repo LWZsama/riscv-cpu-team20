@@ -9,6 +9,7 @@ public:
         top->rst_i = 0;
         top->pc_src_i = 0;
         top->imm_op_i = 0;
+        top->en_i = 1;
     }
     void clockCycle(int cycles = 1)
     {
