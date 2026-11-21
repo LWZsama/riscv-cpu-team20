@@ -14,12 +14,17 @@ protected:
         top->trigger = 0;
     }
 
+    virtual std::string programSource() const
+    {
+        return "asm/program.S";
+    }
+
     void prepareFiles() override
     {
         namespace fs = std::filesystem;
 
-        ASSERT_EQ(compile("asm/program.S"), 0)
-            << "Failed to compile program.S";
+        ASSERT_EQ(compile(programSource()), 0)
+            << "Failed to compile " << programSource();
 
         ASSERT_TRUE(fs::is_regular_file("program.hex"))
             << "Missing program.hex";
@@ -61,5 +66,20 @@ public:
     uint32_t retireValue() const
     {
         return top->rootp->top__DOT__retire_value;
+    }
+
+    bool fault() const
+    {
+        return top->rootp->top__DOT__fault;
+    }
+
+    uint32_t faultCode() const
+    {
+        return top->rootp->top__DOT__fault_code;
+    }
+
+    uint32_t faultPC() const
+    {
+        return top->rootp->top__DOT__fault_pc;
     }
 };

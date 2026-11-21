@@ -16,8 +16,6 @@ module top #(
     logic        pc_src;
     logic        reg_write;
     logic        alu_src;
-    logic [1:0]  alu_ctrl;
-    logic        eq;
     logic [3:0]  flow;
     logic [4:0]  rs1;
     logic [4:0]  rs2;
@@ -31,9 +29,19 @@ module top #(
     logic        retire_write /* verilator public_flat_rd */ ;
     logic [4:0]  retire_rd /* verilator public_flat_rd */ ;
     logic [31:0] retire_value /* verilator public_flat_rd */ ;
+    logic        fault /* verilator public_flat_rd */ ;
+    
+    // fault code = 2: branch target misaligned
+    //              3: illegal Instruction
+    logic [2:0] fault_code /* verilator public_flat_rd */ ;
 
-    // temporary compatibility adapter!!!
-    assign alu_ctrl = (flow == cpu_types::BR_BNE) ? 2'b01 : 2'b00;
+    logic [31:0] fault_pc /* verilator public_flat_rd */ ;
+    logic        can_commit;
+    logic [31:0] rs1_value;
+    logic [31:0] rs2_value;
+    logic [31:0] src_b;
+    logic        branch_misaligned;
+    logic        branch_fault;
 
     fetch my_fetch (
         .clk_i    (clk),
@@ -41,7 +49,8 @@ module top #(
         .pc_src_i (pc_src),
         .imm_op_i (imm_op),
         .instr_o  (instr),
-        .pc_o     (pc)
+        .pc_o     (pc),
+        .en_i     (can_commit)
     );
 
     decode my_decode (
@@ -66,25 +75,51 @@ module top #(
         /* verilator lint_on PINCONNECTEMPTY */
     );
 
-    datapath my_datapath (
-        .clk_i       (clk),
-        .rst_i       (rst),
-        .rs1_i       (rs1),
-        .rs2_i       (rs2),
-        .rd_i        (rd),
-        .reg_write_i (reg_write),
-        .alu_src_i   (alu_src),
-        .alu_ctrl_i  (alu_ctrl),
-        .imm_op_i    (imm_op),
-        .eq_o        (eq),
-        .a0_o        (a0),
-        .alu_out_o   (alu_out)
+    branch_unit my_branch_unit (
+        .pc_i         (pc),
+        .rs1_value_i  (rs1_value),
+        .rs2_value_i  (rs2_value),
+        .imm_i        (imm_op),
+        .flow_i       (flow),
+        .taken_o      (pc_src),
+        /* verilator lint_off PINCONNECTEMPTY */
+        .target_o     (),
+        /* verilator lint_on PINCONNECTEMPTY */
+        .misaligned_o (branch_misaligned)
     );
 
-    assign pc_src = (flow == cpu_types::BR_BNE) && !eq;
+    reg_file #(.DATA_WIDTH(DATA_WIDTH)) my_reg_file (
+        .clk_i       (clk),
+        .rst_i       (rst),
+        .reg_write_i (reg_write && can_commit),
+        .a1_i        (rs1),
+        .a2_i        (rs2),
+        .a3_i        (rd),
+        .wd3_i       (alu_out),
+        .rd1_o       (rs1_value),
+        .rd2_o       (rs2_value),
+        .a0_o        (a0)
+    );
+
+    mux #(.DATA_WIDTH(DATA_WIDTH)) my_mux (
+        .in0_i (rs2_value),
+        .in1_i (imm_op),
+        .sel_i (alu_src),
+        .out_o (src_b)
+    );
+
+    alu #(.DATA_WIDTH(DATA_WIDTH)) my_alu (
+        .src_a_i    (rs1_value),
+        .src_b_i    (src_b),
+        .alu_ctrl_i (2'b00),
+        .alu_out_o  (alu_out),
+        /* verilator lint_off PINCONNECTEMPTY */
+        .eq_o       ()
+        /* verilator lint_on PINCONNECTEMPTY */
+    );
 
     always_ff @(posedge clk) begin
-        if (rst || illegal) begin
+        if (!can_commit) begin
             retire_valid <= 1'b0;
             retire_pc    <= '0;
             retire_instr <= '0;
@@ -109,5 +144,28 @@ module top #(
             end
         end
     end
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            fault      <= 1'b0;
+            fault_code <= '0;
+            fault_pc   <= '0;
+        end
+        else if (!fault) begin
+            if (branch_fault) begin
+                fault      <= 1'b1;
+                fault_code <= 3'd2;
+                fault_pc   <= pc;
+            end
+            else if (illegal) begin
+                fault      <= 1'b1;
+                fault_code <= 3'd3;
+                fault_pc   <= pc;
+            end
+        end
+    end
+
+    assign can_commit = !rst && !fault && !illegal && !branch_fault;
+    assign branch_fault = pc_src && branch_misaligned;
 
 endmodule
