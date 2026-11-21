@@ -5,6 +5,15 @@
 
 unsigned int ticks = 0;
 
+class IllegalInstrTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/illegal.S";
+    }
+};
+
 TEST_F(CpuTestbench, BaseProgramTest)
 {
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
@@ -34,6 +43,7 @@ TEST_F(CpuTestbench, BaseProgramTest)
     for (int i = 0; i < CYCLES; i++)
     {
         ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_EQ(fault(), false) << "Unexpected CPU fault at cycle " << i;
 
         if (retireValid()) {
             uint32_t currentPCOffset = retirePC() - 0xBFC00000u;
@@ -98,6 +108,40 @@ TEST_F(CpuTestbench, BaseProgramTest)
     {
         FAIL() << "Counter failed 0 -> 254 -> 0 ->1";
     }
+}
+
+TEST_F(IllegalInstrTestbench, IllegalInstruction)
+{
+    // reset the CPU
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    // 1. execute ADDI: a0 = 1
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(top->a0, 1);
+    EXPECT_EQ(retireValid(), true);
+
+    // 2. execute the illegal instruction
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(fault(), true);
+    EXPECT_EQ(faultCode(), 3);
+    EXPECT_EQ(faultPC(), 0xBFC00004u);
+    EXPECT_EQ(retireValid(), false);
+
+    // 3. try to execute the following instruction (should not be executed)
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(top->a0, 1);
+    EXPECT_EQ(faultPC(), 0xBFC00004u);
+    EXPECT_EQ(retireValid(), false);
+    EXPECT_EQ(fault(), true);
+    EXPECT_EQ(faultCode(), 3);
+
+    // 4. reset CPU again
+    top->rst = 1;
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    EXPECT_EQ(fault(), false);
+    EXPECT_EQ(faultCode(), 0);
+    EXPECT_EQ(faultPC(), 0);
 }
 
 // Note this is how we are going to test your CPU. Do not worry about this for

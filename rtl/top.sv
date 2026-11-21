@@ -31,6 +31,10 @@ module top #(
     logic        retire_write /* verilator public_flat_rd */ ;
     logic [4:0]  retire_rd /* verilator public_flat_rd */ ;
     logic [31:0] retire_value /* verilator public_flat_rd */ ;
+    logic        fault /* verilator public_flat_rd */ ;
+    logic [2:0]  fault_code /* verilator public_flat_rd */ ;
+    logic [31:0] fault_pc /* verilator public_flat_rd */ ;
+    logic        can_commit;
 
     // temporary compatibility adapter!!!
     assign alu_ctrl = (flow == cpu_types::BR_BNE) ? 2'b01 : 2'b00;
@@ -72,7 +76,7 @@ module top #(
         .rs1_i       (rs1),
         .rs2_i       (rs2),
         .rd_i        (rd),
-        .reg_write_i (reg_write),
+        .reg_write_i (reg_write && can_commit),
         .alu_src_i   (alu_src),
         .alu_ctrl_i  (alu_ctrl),
         .imm_op_i    (imm_op),
@@ -84,7 +88,7 @@ module top #(
     assign pc_src = (flow == cpu_types::BR_BNE) && !eq;
 
     always_ff @(posedge clk) begin
-        if (rst || illegal) begin
+        if (!can_commit) begin
             retire_valid <= 1'b0;
             retire_pc    <= '0;
             retire_instr <= '0;
@@ -109,5 +113,20 @@ module top #(
             end
         end
     end
+
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            fault      <= 1'b0;
+            fault_code <= '0;
+            fault_pc   <= '0;
+        end
+        else if (!fault && illegal) begin
+            fault      <= 1'b1;
+            fault_code <= 3'd3;
+            fault_pc   <= pc;
+        end
+    end
+
+    assign can_commit = !rst && !fault && !illegal;
 
 endmodule
