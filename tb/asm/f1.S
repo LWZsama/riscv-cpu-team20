@@ -52,12 +52,9 @@ light_next:
     jal x0, all_on
     
 delay:
-    addi t2, a1, 0
-delay_outer:
-    addi t3, x0, F1_STEP
-delay_inner:
-    addi t3, t3, -1
-    bne t3, x0, delay_inner
-    addi t2, t2,-1
-    bne t2, x0, delay_outer
+    bne a1, x0, delay_dec
+    jalr x0, 0(ra)
+delay_dec:
+    addi a1, a1, -1
+    bne a1, x0, delay_dec
     jalr x0, 0(ra)
