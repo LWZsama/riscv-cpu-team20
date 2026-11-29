@@ -43,10 +43,21 @@ wait_press:
 step_delay:
     jal x0, step_delay
 
-# TODO: Joey
 light_next:
-    jal x0, light_next
-
-# TODO: Joey
+    add s0, s0, s0
+    addi s0, s0, 1
+    addi a0, s0, 0
+    addi t0, x0, 0xFF
+    bne s0, t0, step_delay
+    jal x0, all_on
+    
 delay:
-    jal x0, delay
+    addi t2, a1, 0
+delay_outer:
+    addi t3, x0, F1_STEP
+delay_inner:
+    addi t3, t3, -1
+    bne t3, x0, delay_inner
+    addi t2, t2,-1
+    bne t2, x0, delay_outer
+    jalr x0, 0(ra)
