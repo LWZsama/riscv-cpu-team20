@@ -54,3 +54,9 @@ TEST_F(ImemTestbench, ChecksValidAndInvalidAddresses)
     EXPECT_EQ(top->instr_o, 0u);
     EXPECT_EQ(top->err_o, 1u);
 }
+
+int main(int argc, char **argv)
+{
+    testing::InitGoogleTest(&argc, argv);
+    return RUN_ALL_TESTS();
+}
