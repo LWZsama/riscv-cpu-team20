@@ -1,39 +1,47 @@
 #pragma once
 
 #include "base_testbench.h"
+#include <cstdlib>
+#include <filesystem>
+#include <string>
 
-/**
- * Class only exists because top->clk is not always accessible in the testbench,
- * and will otherwise not compile.
- */
 class Testbench : public BaseTestbench
 {
 public:
     // Runs the simulation for a clock cycle, evaluates the DUT, dumps waveform.
-    void runSimulation(int cycles = 1)
+    void runSimulation(CData& clock, int cycles = 1)
     {
         for (int i = 0; i < cycles; i++)
         {
             for (int clk = 0; clk < 2; clk++)
             {
                 top->eval();
-#ifndef __APPLE__
                 tfp->dump(2 * ticks + clk);
-#endif
-                top->clk = !top->clk;
+                clock = !clock;
             }
             ticks++;
 
-            if (Verilated::gotFinish())
+            if (context->gotFinish())
             {
-                exit(0);
+                FAIL() << "Simulation ended before the test completed";
             }
         }
     }
 
-    void compile(const std::string &program)
+    int compile(const std::string &program)
     {
-        // Compile
-        system(("./compile.sh " + program).c_str());
+        namespace fs = std::filesystem;
+
+        const fs::path tb_dir =
+            fs::path(__FILE__).parent_path().parent_path();
+
+        const fs::path script = tb_dir / "compile.sh";
+        const fs::path source = tb_dir / program;
+
+        const std::string command =
+            "\"" + script.string() + "\" \"" +
+            source.string() + "\" program.hex";
+
+        return std::system(command.c_str());
     }
 };
