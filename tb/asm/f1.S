@@ -27,21 +27,26 @@ lights_off:
     addi s0, x0, 0      # s0 = 0
     jal x0, wait_release
 
-# TODO: Michael
 final_delay:
-    jal x0, final_delay
+    jal ra, delay
+    jal x0, lights_off
 
-# TODO: Michael
 wait_release:
-    jal x0, wait_release
-
-# TODO: Michael
-wait_press:
+    lbu t0, 0(x0)
+    andi t0, t0, 1
+    bne t0, x0, wait_release
     jal x0, wait_press
 
-# TODO: Michael
+wait_press:
+    lbu t0, 0(x0)
+    andi t0, t0, 1
+    bne t0, x0, light_next
+    jal x0, wait_press
+
 step_delay:
-    jal x0, step_delay
+    addi a1, x0, F1_STEP
+    jal ra, delay
+    jal x0, light_next
 
 light_next:
     add s0, s0, s0
