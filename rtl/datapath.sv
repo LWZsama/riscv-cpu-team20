@@ -1,47 +1,38 @@
-module datapath #(
-    parameter DATA_WIDTH = 32
-) (
-    input  logic                  clk_i,
-    input  logic                  rst_i,
-    input  logic [4:0]            rs1_i,
-    input  logic [4:0]            rs2_i,
-    input  logic [4:0]            rd_i,
-    input  logic                  reg_write_i,
-    input  logic                  alu_src_i,
-    input  logic [1:0]            alu_ctrl_i,
-    input  logic [DATA_WIDTH-1:0] imm_op_i,
-    output logic                  eq_o,
-    output logic [DATA_WIDTH-1:0] a0_o,
-    output logic [DATA_WIDTH-1:0] alu_out_o
+`include "cpu_types.svh"
+
+module datapath (
+    input  logic [31:0] pc_i,
+    input  logic [31:0] rs1_value_i,
+    input  logic [31:0] rs2_value_i,
+    input  logic [31:0] imm_i,
+    input  logic [31:0] load_value_i,
+    input  logic        src_a_pc_i,
+    input  logic        src_b_imm_i,
+    input  logic [3:0]  alu_op_i,
+    input  logic [2:0]  wb_sel_i,
+    output logic [31:0] alu_result_o,
+    output logic [31:0] wb_value_o
 );
-    logic [DATA_WIDTH-1:0] read_data1, read_data2;
-    logic [DATA_WIDTH-1:0] src_b;
+    logic [31:0] src_a;
+    logic [31:0] src_b;
 
-    reg_file #(.DATA_WIDTH(DATA_WIDTH)) u_reg_file (
-        .clk_i       (clk_i),
-        .rst_i       (rst_i),
-        .reg_write_i (reg_write_i),
-        .a1_i        (rs1_i),
-        .a2_i        (rs2_i),
-        .a3_i        (rd_i),
-        .wd3_i       (alu_out_o),
-        .rd1_o       (read_data1),
-        .rd2_o       (read_data2),
-        .a0_o        (a0_o)
-    );
 
-    mux #(.DATA_WIDTH(DATA_WIDTH)) u_mux (
-        .in0_i (read_data2),
-        .in1_i (imm_op_i),
-        .sel_i (alu_src_i),
-        .out_o (src_b)
-    );
+    mux src_a1 (.in0_i(rs1_value_i), .in1_i(pc_i), .sel_i(src_a_pc_i), .out_o(src_a));
 
-    alu #(.DATA_WIDTH(DATA_WIDTH)) u_alu (
-        .src_a_i    (read_data1),
-        .src_b_i    (src_b),
-        .alu_ctrl_i (alu_ctrl_i),
-        .alu_out_o  (alu_out_o),
-        .eq_o       (eq_o)
-    );
+    mux src_b1 (.in0_i(rs2_value_i), .in1_i(imm_i), .sel_i(src_b_imm_i), .out_o(src_b));
+
+    alu alu1   (.src_a_i(src_a), .src_b_i(src_b), .op_i(alu_op_i), .result_o(alu_result_o));
+
+    always_comb begin
+        wb_value_o = '0;
+
+        case (wb_sel_i)
+            cpu_types::WB_ALU:  wb_value_o = alu_result_o;
+            cpu_types::WB_IMM:  wb_value_o = imm_i;
+            cpu_types::WB_MEM:  wb_value_o = load_value_i;
+            cpu_types::WB_LINK: wb_value_o = pc_i + 32'd4;
+            default: ;
+        endcase
+    end
+
 endmodule

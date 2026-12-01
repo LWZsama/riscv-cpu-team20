@@ -1,18 +1,27 @@
+`include "cpu_types.svh"
+
 module alu #(
-    parameter DATA_WIDTH = 32
-) (
+    parameter int DATA_WIDTH = 32
+)(
     input  logic [DATA_WIDTH-1:0] src_a_i,
     input  logic [DATA_WIDTH-1:0] src_b_i,
-    input  logic [1:0]            alu_ctrl_i,
-    output logic [DATA_WIDTH-1:0] alu_out_o,
-    output logic                  eq_o
+    input  logic [3:0]            op_i,
+    output logic [DATA_WIDTH-1:0] result_o
 );
     always_comb begin
-        alu_out_o = '0;
-        eq_o = 1'b0;
-        case (alu_ctrl_i)
-            2'b00:   alu_out_o = src_a_i + src_b_i;
-            2'b01:   eq_o = (src_a_i == src_b_i);
+        result_o = '0;
+
+        case (op_i)
+            cpu_types::ALU_SUB: result_o = src_a_i - src_b_i;
+            cpu_types::ALU_ADD: result_o = src_a_i + src_b_i;
+            cpu_types::ALU_AND: result_o = src_a_i & src_b_i;
+            cpu_types::ALU_OR:  result_o = src_a_i | src_b_i;
+            cpu_types::ALU_XOR: result_o = src_a_i ^ src_b_i;
+            cpu_types::ALU_SLL: result_o = src_a_i << src_b_i[4:0];
+            cpu_types::ALU_SRL: result_o = src_a_i >> src_b_i[4:0];
+            cpu_types::ALU_SRA: result_o = $signed(src_a_i) >>> src_b_i[4:0];
+            cpu_types::ALU_SLT: result_o = ($signed(src_a_i) < $signed(src_b_i)) ? 1 : 0;
+            cpu_types::ALU_SLTU: result_o = (src_a_i < src_b_i) ? 1 : 0;
             default: ;
         endcase
     end
