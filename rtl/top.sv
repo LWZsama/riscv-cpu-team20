@@ -46,14 +46,21 @@ module top #(
     logic        src_a_pc;
     logic [31:0] wb_value;
 
-    fetch my_fetch (
-        .clk_i    (clk),
-        .rst_i    (rst),
-        .pc_src_i (pc_src),
-        .imm_op_i (imm_op),
-        .instr_o  (instr),
-        .pc_o     (pc),
-        .en_i     (can_commit)
+    logic [31:0] next_pc;
+    logic        fetch_err;
+
+    pc my_pc (
+        .clk_i     (clk),
+        .rst_i     (rst),
+        .en_i      (can_commit),
+        .pc_next_i (next_pc),
+        .pc_o      (pc)
+    );
+
+    imem my_imem (
+        .addr_i  (pc),
+        .instr_o (instr),
+        .err_o   (fetch_err)
     );
 
     decode my_decode (
@@ -85,9 +92,7 @@ module top #(
         .imm_i        (imm_op),
         .flow_i       (flow),
         .taken_o      (pc_src),
-        /* verilator lint_off PINCONNECTEMPTY */
-        .target_o     (),
-        /* verilator lint_on PINCONNECTEMPTY */
+        .target_o     (next_pc),
         .misaligned_o (branch_misaligned)
     );
 
@@ -105,19 +110,19 @@ module top #(
     );
 
     datapath my_datapath (
-        .pc_i           (pc),
-        .rs1_value_i    (rs1_value),
-        .rs2_value_i    (rs2_value),
-        .imm_i          (imm_op),
-        .load_value_i   (32'd0),
-        .src_a_pc_i     (src_a_pc),
-        .src_b_imm_i    (alu_src),
-        .alu_op_i       (alu_op),
-        .wb_sel_i       (wb_sel),
+        .pc_i         (pc),
+        .rs1_value_i  (rs1_value),
+        .rs2_value_i  (rs2_value),
+        .imm_i        (imm_op),
+        .load_value_i (32'd0),
+        .src_a_pc_i   (src_a_pc),
+        .src_b_imm_i  (alu_src),
+        .alu_op_i     (alu_op),
+        .wb_sel_i     (wb_sel),
         /* verilator lint_off PINCONNECTEMPTY */
-        .alu_result_o   (),
+        .alu_result_o (),
         /* verilator lint_on PINCONNECTEMPTY */
-        .wb_value_o     (wb_value)
+        .wb_value_o   (wb_value)
     );
 
     always_ff @(posedge clk) begin
@@ -154,7 +159,12 @@ module top #(
             fault_pc   <= '0;
         end
         else if (!fault) begin
-            if (branch_fault) begin
+            if (fetch_err) begin
+                fault      <= 1'b1;
+                fault_code <= 3'd1;
+                fault_pc   <= pc;
+            end
+            else if (branch_fault) begin
                 fault      <= 1'b1;
                 fault_code <= 3'd2;
                 fault_pc   <= pc;
@@ -167,7 +177,9 @@ module top #(
         end
     end
 
-    assign can_commit = !rst && !fault && !illegal && !branch_fault;
+    assign can_commit = !rst && !fault && !illegal &&
+                        !branch_fault && !fetch_err;
+    
     assign branch_fault = pc_src && branch_misaligned;
 
 endmodule
