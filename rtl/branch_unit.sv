@@ -14,17 +14,28 @@ module branch_unit (
 
     always_comb begin
         // default values
-        taken_o = 1'b0;
+        taken_o  = 1'b0;
         target_o = pc_i + 32'd4;
 
-        // handle BNE
         case (flow_i)
             cpu_types::BR_BNE: begin
                 if (rs1_value_i != rs2_value_i) begin
-                    taken_o = 1'b1;
+                    taken_o  = 1'b1;
                     target_o = pc_i + imm_i;
                 end
             end
+
+            cpu_types::BR_JAL: begin
+                taken_o  = 1'b1;
+                target_o = pc_i + imm_i;
+            end
+
+            cpu_types::BR_JALR: begin
+                taken_o  = 1'b1;
+                target_o = (rs1_value_i + imm_i) &
+                           {{31{1'b1}}, 1'b0};
+            end
+
             default: ;
         endcase
 

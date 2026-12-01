@@ -34,6 +34,8 @@ module decode (
     localparam logic [6:0] OP_IMM    = 7'b0010011;
     localparam logic [6:0] OP_BRANCH = 7'b1100011;
     localparam logic [6:0] OP_LUI    = 7'b0110111;
+    localparam logic [6:0] OP_JAL    = 7'b1101111;
+    localparam logic [6:0] OP_JALR   = 7'b1100111;
 
 
     // control with sign extension
@@ -69,6 +71,16 @@ module decode (
                         wb_sel_o   = cpu_types::WB_ALU;
                     end
 
+                    {3'b100, 7'b0000000}: begin
+                        // XOR
+                        illegal_o  = 1'b0;
+                        write_rd_o = 1'b1;
+                        use_rs1_o  = 1'b1;
+                        use_rs2_o  = 1'b1;
+                        alu_op_o   = cpu_types::ALU_XOR;
+                        wb_sel_o   = cpu_types::WB_ALU;
+                    end
+
                     default: ;
                 endcase
             end
@@ -86,6 +98,32 @@ module decode (
                         use_rs2_o   = 1'b0;
                         wb_sel_o    = cpu_types::WB_ALU;
                         alu_op_o    = cpu_types::ALU_ADD;
+                    end
+
+                    3'b111: begin
+                        // ANDI
+                        write_rd_o  = 1'b1;
+                        src_b_imm_o = 1'b1;
+                        imm_o       = {{20{instr_i[31]}}, instr_i[31:20]};
+                        illegal_o   = 1'b0;
+                        use_rs1_o   = 1'b1;
+                        use_rs2_o   = 1'b0;
+                        wb_sel_o    = cpu_types::WB_ALU;
+                        alu_op_o    = cpu_types::ALU_AND;
+                    end
+
+                    3'b101: begin
+                        if (funct7 == 7'b0000000) begin
+                            // SRLI
+                            write_rd_o  = 1'b1;
+                            src_b_imm_o = 1'b1;
+                            imm_o       = {27'b0, instr_i[24:20]};
+                            illegal_o   = 1'b0;
+                            use_rs1_o   = 1'b1;
+                            use_rs2_o   = 1'b0;
+                            wb_sel_o    = cpu_types::WB_ALU;
+                            alu_op_o    = cpu_types::ALU_SRL;
+                        end
                     end
 
                     3'b010: begin
@@ -130,6 +168,36 @@ module decode (
                 imm_o      = {instr_i[31:12], 12'b0};
                 illegal_o  = 1'b0;
                 wb_sel_o   = cpu_types::WB_IMM;
+            end
+
+
+            OP_JAL: begin
+                // JAL
+                write_rd_o = 1'b1;
+                illegal_o  = 1'b0;
+                flow_o     = cpu_types::BR_JAL;
+                wb_sel_o   = cpu_types::WB_LINK;
+
+                imm_o = {
+                    {11{instr_i[31]}},
+                    instr_i[31],
+                    instr_i[19:12],
+                    instr_i[20],
+                    instr_i[30:21],
+                    1'b0
+                };
+            end
+
+            OP_JALR: begin
+                if (funct3 == 3'b000) begin
+                    // JALR
+                    write_rd_o = 1'b1;
+                    illegal_o  = 1'b0;
+                    use_rs1_o  = 1'b1;
+                    flow_o     = cpu_types::BR_JALR;
+                    wb_sel_o   = cpu_types::WB_LINK;
+                    imm_o      = {{20{instr_i[31]}}, instr_i[31:20]};
+                end
             end
 
 
