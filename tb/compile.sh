@@ -46,3 +46,4 @@ od -v -An -t x1 "$work_dir/program.bin" | tr -s '\n' | awk '{$1=$1};1' > "$work_
 
 cat "$work_dir/program.dis" > "$disassembly"
 cat "$work_dir/program.hex" > "$output_file"
+cp "$work_dir/program.elf" program.elf
