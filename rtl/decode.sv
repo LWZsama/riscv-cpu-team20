@@ -24,12 +24,17 @@ module decode (
 
     logic [6:0] opcode;
     logic [2:0] funct3;
+    logic [6:0] funct7;
     assign opcode = instr_i[6:0];
     assign funct3 = instr_i[14:12];
+    assign funct7 = instr_i[31:25];
 
-    //localparam logic [6:0] OP_R_TYPE = 7'b0110011;
-    localparam logic [6:0] OP_I_TYPE = 7'b0010011;
-    localparam logic [6:0] OP_B_TYPE = 7'b1100011;
+    // opcode groups
+    localparam logic [6:0] OP_REG    = 7'b0110011;
+    localparam logic [6:0] OP_IMM    = 7'b0010011;
+    localparam logic [6:0] OP_BRANCH = 7'b1100011;
+    localparam logic [6:0] OP_LUI    = 7'b0110111;
+
 
     // control with sign extension
     always_comb begin
@@ -52,24 +57,24 @@ module decode (
         unsigned_load_o = 1'b0;
 
         case (opcode)
-            /*
-            OP_R_TYPE: begin
+            OP_REG: begin
                 case ({funct3, funct7})
                     {3'b000, 7'b0000000}: begin
                         // ADD
+                        illegal_o  = 1'b0;
+                        write_rd_o = 1'b1;
+                        use_rs1_o  = 1'b1;
+                        use_rs2_o  = 1'b1;
+                        alu_op_o   = cpu_types::ALU_ADD;
+                        wb_sel_o   = cpu_types::WB_ALU;
                     end
-
-                    {3'b000, 7'b0100000}: begin
-                        // SUB
-                    end
-                    // and more
 
                     default: ;
-                endcase 
+                endcase
             end
-            */
 
-            OP_I_TYPE: begin
+
+            OP_IMM: begin
                 case (funct3)
                     3'b000: begin
                         // ADDI
@@ -92,7 +97,8 @@ module decode (
                 endcase
             end
 
-            OP_B_TYPE: begin
+
+            OP_BRANCH: begin
                 case (funct3)
                     3'b001: begin
                         // BNE
@@ -116,6 +122,17 @@ module decode (
                     default: ;
                 endcase
             end
+
+
+            OP_LUI: begin
+                // LUI
+                write_rd_o = 1'b1;
+                imm_o      = {instr_i[31:12], 12'b0};
+                illegal_o  = 1'b0;
+                wb_sel_o   = cpu_types::WB_IMM;
+            end
+
+
             default: ;
         endcase
 
