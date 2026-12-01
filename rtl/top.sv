@@ -25,7 +25,6 @@ module top #(
     logic        retire_valid /* verilator public_flat_rd */ ;
     logic [31:0] retire_pc /* verilator public_flat_rd */ ;
     logic [31:0] retire_instr /* verilator public_flat_rd */ ;
-    logic [31:0] alu_out;
     logic        retire_write /* verilator public_flat_rd */ ;
     logic [4:0]  retire_rd /* verilator public_flat_rd */ ;
     logic [31:0] retire_value /* verilator public_flat_rd */ ;
@@ -39,9 +38,13 @@ module top #(
     logic        can_commit;
     logic [31:0] rs1_value;
     logic [31:0] rs2_value;
-    logic [31:0] src_b;
     logic        branch_misaligned;
     logic        branch_fault;
+
+    logic [3:0]  alu_op;
+    logic [2:0]  wb_sel;
+    logic        src_a_pc;
+    logic [31:0] wb_value;
 
     fetch my_fetch (
         .clk_i    (clk),
@@ -66,9 +69,9 @@ module top #(
         /* verilator lint_off PINCONNECTEMPTY */
         .use_rs1_o       (),
         .use_rs2_o       (),
-        .wb_sel_o        (),
-        .alu_op_o        (),
-        .src_a_pc_o      (),
+        .wb_sel_o        (wb_sel),
+        .alu_op_o        (alu_op),
+        .src_a_pc_o      (src_a_pc),
         .mem_kind_o      (),
         .size_o          (),
         .unsigned_load_o ()
@@ -95,27 +98,26 @@ module top #(
         .a1_i        (rs1),
         .a2_i        (rs2),
         .a3_i        (rd),
-        .wd3_i       (alu_out),
+        .wd3_i       (wb_value),
         .rd1_o       (rs1_value),
         .rd2_o       (rs2_value),
         .a0_o        (a0)
     );
 
-    mux #(.DATA_WIDTH(DATA_WIDTH)) my_mux (
-        .in0_i (rs2_value),
-        .in1_i (imm_op),
-        .sel_i (alu_src),
-        .out_o (src_b)
-    );
-
-    alu #(.DATA_WIDTH(DATA_WIDTH)) my_alu (
-        .src_a_i    (rs1_value),
-        .src_b_i    (src_b),
-        .alu_ctrl_i (2'b00),
-        .alu_out_o  (alu_out),
+    datapath my_datapath (
+        .pc_i           (pc),
+        .rs1_value_i    (rs1_value),
+        .rs2_value_i    (rs2_value),
+        .imm_i          (imm_op),
+        .load_value_i   (32'd0),
+        .src_a_pc_i     (src_a_pc),
+        .src_b_imm_i    (alu_src),
+        .alu_op_i       (alu_op),
+        .wb_sel_i       (wb_sel),
         /* verilator lint_off PINCONNECTEMPTY */
-        .eq_o       ()
+        .alu_result_o   (),
         /* verilator lint_on PINCONNECTEMPTY */
+        .wb_value_o     (wb_value)
     );
 
     always_ff @(posedge clk) begin
@@ -135,7 +137,7 @@ module top #(
             if (reg_write && rd != 5'd0) begin
                 retire_write <= 1'b1;
                 retire_rd    <= rd;
-                retire_value <= alu_out;
+                retire_value <= wb_value;
             end
             else begin
                 retire_write <= 1'b0;
