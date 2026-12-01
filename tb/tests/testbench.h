@@ -16,7 +16,11 @@ public:
             for (int clk = 0; clk < 2; clk++)
             {
                 top->eval();
-                tfp->dump(2 * ticks + clk);
+
+                if (tfp){
+                    tfp->dump(2 * ticks + clk);
+                }
+                
                 clock = !clock;
             }
             ticks++;

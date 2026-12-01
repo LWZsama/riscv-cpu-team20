@@ -52,12 +52,10 @@ batch_dir=$(mktemp -d "$build_root/run.XXXXXX") || exit 1
 # Iterate through files
 test_number=0
 for file in "${files[@]}"; do
-    name=$(basename "$file" _tb.cpp | cut -f1 -d\-)
-
-    # If verify.cpp -> we are testing the top module
-    if [ "$name" == "verify.cpp" ]; then
-        name="top"
-    fi
+    case "${file##*/}" in
+        verify.cpp|f1_tb.cpp|pdf_tb.cpp) name="top" ;;
+        *) name=$(basename "$file" _tb.cpp | cut -f1 -d\-) ;;
+    esac
 
     ((test_number++))
     build_dir="$batch_dir/$test_number-$(basename "$file" .cpp)"
