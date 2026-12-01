@@ -23,6 +23,15 @@ protected:
     }
 };
 
+class FetchOutOfRangeTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/fetch_out_of_range.S";
+    }
+};
+
 TEST_F(CpuTestbench, BaseProgramTest)
 {
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
@@ -180,6 +189,51 @@ TEST_F(MisalignedBranchTestbench, MisalignedBranch)
     EXPECT_EQ(faultPC(), 0xBFC00004u);
     EXPECT_EQ(retireValid(), false);
 }
+
+TEST_F(FetchOutOfRangeTestbench, FetchOutOfRange)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    // 1. execute ADDI
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(top->a0, 1);
+    EXPECT_EQ(retireValid(), true);
+    EXPECT_EQ(retireWrite(), true);
+    EXPECT_EQ(fault(), false);
+    EXPECT_EQ(faultCode(), 0);
+    EXPECT_EQ(faultPC(), 0);
+
+    // 2. execute BNE
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(top->a0, 1);
+    EXPECT_EQ(retireValid(), true);
+    EXPECT_EQ(retirePC(), 0xBFC00004u);
+    EXPECT_EQ(retireWrite(), false);
+    EXPECT_EQ(fault(), false);
+    EXPECT_EQ(faultCode(), 0);
+    EXPECT_EQ(faultPC(), 0);
+
+    // 3. fetch an out-of-range instruction
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(top->a0, 1);
+    EXPECT_EQ(retireValid(), false);
+    EXPECT_EQ(retireWrite(), false);
+    EXPECT_EQ(fault(), true);
+    EXPECT_EQ(faultCode(), 1);
+    EXPECT_EQ(faultPC(), 0xBFC01000u);
+
+    // 4. verify that the fault remains active
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_EQ(top->a0, 1);
+    EXPECT_EQ(retireValid(), false);
+    EXPECT_EQ(retireWrite(), false);
+    EXPECT_EQ(fault(), true);
+    EXPECT_EQ(faultCode(), 1);
+    EXPECT_EQ(faultPC(), 0xBFC01000u);
+}
+
+
 
 // Note this is how we are going to test your CPU. Do not worry about this for
 // now, as it requires a lot more instructions to function
