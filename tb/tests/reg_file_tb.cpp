@@ -15,6 +15,7 @@ public:
         top->a3_i = 0;
         top->wd3_i = 0;
         clockCycle();
+        clockCycle();
         top->rst_i = 0;
     }
 
@@ -120,6 +121,42 @@ TEST_F(RegFileTestbench, ResetIsSynchronousAndOverridesWrite)
     clockCycle();
     EXPECT_EQ(top->rd1_o, 0u);
     EXPECT_EQ(top->a0_o, 0u);
+}
+
+TEST_F(RegFileTestbench, AllRegistersReadBackAndClearOnReset)
+{
+    top->reg_write_i = 1;
+    for (unsigned i = 1; i < 32; i++){
+        top->a3_i = i;
+        top->wd3_i = 0x12340000u + i;
+        clockCycle();
+    }
+
+    top->reg_write_i = 0;
+    
+    for (unsigned i = 1; i < 32; i++){
+        const unsigned second = 32 - i;
+        top->a1_i = i;
+        top->a2_i = second;
+        top->eval();
+
+        EXPECT_EQ(top->rd1_o, 0x12340000u + i) << "First read port, x" << i;
+        EXPECT_EQ(top->rd2_o, 0x12340000u + second) << "Second read port, x" << second;
+    }
+
+    top->rst_i = 1;
+    clockCycle();
+    clockCycle();
+    top->rst_i = 0;
+
+    for (unsigned i = 0; i < 32; i++){
+        top->a1_i = i;
+        top->a2_i = i;
+        top->eval();
+
+        EXPECT_EQ(top->rd1_o, 0u) << "First read port, x" << i;
+        EXPECT_EQ(top->rd2_o, 0u) << "Second read port, x" << i;
+    }
 }
 
 int main(int argc, char **argv)
