@@ -134,6 +134,7 @@ TEST_F(DecodeTestbench, UnsupportedITypeInstrTest)
     EXPECT_EQ(top->src_b_imm_o, 1);
     EXPECT_EQ(top->alu_op_o, 5u);   // ALU_SLL
     EXPECT_EQ(top->wb_sel_o, 1u);   // WB_ALU
+    EXPECT_EQ(top->imm_o, 1u);
     EXPECT_EQ(top->use_rs1_o, 1);
     EXPECT_EQ(top->use_rs2_o, 0);
 #else
