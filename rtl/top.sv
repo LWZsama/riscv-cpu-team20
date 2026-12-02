@@ -1,7 +1,8 @@
 `include "cpu_types.svh"
 
 module top #(
-    DATA_WIDTH = 32
+    DATA_WIDTH = 32,
+    parameter bit FULL_RV32I = 1'b1
 ) (
     input  logic                  clk,
     input  logic                  rst,
@@ -89,7 +90,9 @@ module top #(
         .err_o   (fetch_err)
     );
 
-    decode my_decode (
+    decode #(
+        .FULL_RV32I (FULL_RV32I)
+    ) my_decode (
         .instr_i         (instr),
         .write_rd_o      (reg_write),
         .src_b_imm_o     (alu_src),

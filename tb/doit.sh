@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # This script runs the testbench
-# Usage: ./doit.sh [test.cpp ...]
+# Usage: [VARIANT=single|single-rv32i] ./doit.sh [test.cpp ...] (default: single-rv32i)
 
 # this script was improved with AI assistance (OpenAI GPT-6.2 Sol)
 
@@ -20,6 +20,20 @@ GTEST_LIBS=${GTEST_LIBS:-$(pkg-config --libs gtest 2>/dev/null)}
 # Variables
 passes=0
 fails=0
+
+# select the instruction set variant
+case "${VARIANT:-single-rv32i}" in
+    single)
+        full_rv32i=0
+        ;;
+    single-rv32i)
+        full_rv32i=1
+        ;;
+    *)
+        echo "Unsupported variant: $VARIANT" >&2
+        exit 1
+        ;;
+esac
 
 # Handle terminal arguments
 if [[ $# -eq 0 ]]; then
@@ -85,14 +99,18 @@ for file in "${files[@]}"; do
     # Translate Verilog -> C++ including testbench
     (
         cd "$run_dir" || exit 1
-        verilator -Wall --trace \
+        rtl_params=()
+        if [[ "$name" == top || "$name" == decode ]]; then
+            rtl_params+=("-GFULL_RV32I=1'b${full_rv32i}")
+        fi
+        verilator -Wall --trace "${rtl_params[@]}" \
                   -cc "$RTL_FOLDER/$name.sv" \
                   --exe "$file" \
                   -y "$RTL_FOLDER" \
                   --Mdir "$build_dir" \
                   --prefix Vdut \
                   -o Vdut \
-                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS}" \
+                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS} -DTB_FULL_RV32I=${full_rv32i}" \
                   -LDFLAGS "${GTEST_LIBS:--lgtest -lgtest_main -lpthread}"
     ) >> "$build_log" 2>&1 || {
         echo "${RED}Verilator failed. Full log: $build_log${RESET}" >&2

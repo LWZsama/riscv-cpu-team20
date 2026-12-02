@@ -1,6 +1,8 @@
 `include "cpu_types.svh"
 
-module decode (
+module decode #(
+    parameter bit FULL_RV32I = 1'b0
+) (
     /* verilator lint_off UNUSEDSIGNAL */
     input  logic [31:0] instr_i,
     /* verilator lint_on UNUSEDSIGNAL */
@@ -38,6 +40,7 @@ module decode (
     localparam logic [6:0] OP_JALR   = 7'b1100111;
     localparam logic [6:0] OP_LOAD   = 7'b0000011;
     localparam logic [6:0] OP_STORE  = 7'b0100011;
+    localparam logic [6:0] OP_AUIPC  = 7'b0010111;
 
 
     // control with sign extension
@@ -73,6 +76,18 @@ module decode (
                         wb_sel_o   = cpu_types::WB_ALU;
                     end
 
+                    {3'b000, 7'b0100000}: begin
+                        // SUB
+                        if (FULL_RV32I) begin
+                            illegal_o  = 1'b0;
+                            write_rd_o = 1'b1;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_SUB;
+                            wb_sel_o   = cpu_types::WB_ALU;
+                        end
+                    end
+
                     {3'b100, 7'b0000000}: begin
                         // XOR
                         illegal_o  = 1'b0;
@@ -82,6 +97,91 @@ module decode (
                         alu_op_o   = cpu_types::ALU_XOR;
                         wb_sel_o   = cpu_types::WB_ALU;
                     end
+
+                    {3'b111, 7'b0000000}: begin
+                        // AND
+                        if (FULL_RV32I) begin
+                            illegal_o  = 1'b0;
+                            write_rd_o = 1'b1;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_AND;
+                            wb_sel_o   = cpu_types::WB_ALU;
+                        end
+                    end
+
+                    {3'b110, 7'b0000000}: begin
+                        // OR
+                        if (FULL_RV32I) begin
+                            illegal_o  = 1'b0;
+                            write_rd_o = 1'b1;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_OR;
+                            wb_sel_o   = cpu_types::WB_ALU;
+                        end
+                    end
+
+                    {3'b101, 7'b0000000}: begin
+                        // SRL
+                        if (FULL_RV32I) begin
+                            illegal_o  = 1'b0;
+                            write_rd_o = 1'b1;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_SRL;
+                            wb_sel_o   = cpu_types::WB_ALU;
+                        end
+                    end
+
+                    {3'b101, 7'b0100000}: begin
+                        // SRA
+                        if (FULL_RV32I) begin
+                            illegal_o  = 1'b0;
+                            write_rd_o = 1'b1;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_SRA;
+                            wb_sel_o   = cpu_types::WB_ALU;
+                        end
+                    end
+
+                    {3'b001, 7'b0000000}: begin
+                        // SLL
+                        if (FULL_RV32I) begin
+                            illegal_o  = 1'b0;
+                            write_rd_o = 1'b1;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_SLL;
+                            wb_sel_o   = cpu_types::WB_ALU;
+                        end
+                    end
+
+                    {3'b010, 7'b0000000}: begin
+                        // SLT
+                        if (FULL_RV32I) begin
+                            illegal_o  = 1'b0;
+                            write_rd_o = 1'b1;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_SLT;
+                            wb_sel_o   = cpu_types::WB_ALU;
+                        end
+                    end
+
+                    {3'b011, 7'b0000000}: begin
+                        // SLTU
+                        if (FULL_RV32I) begin
+                            illegal_o  = 1'b0;
+                            write_rd_o = 1'b1;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_SLTU;
+                            wb_sel_o   = cpu_types::WB_ALU;
+                        end
+                    end
+
 
                     default: ;
                 endcase
@@ -126,12 +226,89 @@ module decode (
                             wb_sel_o    = cpu_types::WB_ALU;
                             alu_op_o    = cpu_types::ALU_SRL;
                         end
+                        else if (FULL_RV32I && funct7 == 7'b0100000) begin
+                            // SRAI
+                            write_rd_o  = 1'b1;
+                            src_b_imm_o = 1'b1;
+                            imm_o       = {27'b0, instr_i[24:20]};
+                            illegal_o   = 1'b0;
+                            use_rs1_o   = 1'b1;
+                            use_rs2_o   = 1'b0;
+                            wb_sel_o    = cpu_types::WB_ALU;
+                            alu_op_o    = cpu_types::ALU_SRA;
+                        end
                     end
 
                     3'b010: begin
                         // SLTI
+                        if (FULL_RV32I) begin
+                            write_rd_o  = 1'b1;
+                            src_b_imm_o = 1'b1;
+                            imm_o       = {{20{instr_i[31]}}, instr_i[31:20]};
+                            illegal_o   = 1'b0;
+                            use_rs1_o   = 1'b1;
+                            use_rs2_o   = 1'b0;
+                            wb_sel_o    = cpu_types::WB_ALU;
+                            alu_op_o    = cpu_types::ALU_SLT;
+                        end
                     end
-                    // and more
+
+                    3'b011: begin
+                        // SLTIU
+                        if (FULL_RV32I) begin
+                            write_rd_o  = 1'b1;
+                            src_b_imm_o = 1'b1;
+                            imm_o       = {{20{instr_i[31]}}, instr_i[31:20]};
+                            illegal_o   = 1'b0;
+                            use_rs1_o   = 1'b1;
+                            use_rs2_o   = 1'b0;
+                            wb_sel_o    = cpu_types::WB_ALU;
+                            alu_op_o    = cpu_types::ALU_SLTU;
+                        end
+                    end
+
+                    3'b100: begin
+                        // XORI
+                        if (FULL_RV32I) begin
+                            write_rd_o  = 1'b1;
+                            src_b_imm_o = 1'b1;
+                            imm_o       = {{20{instr_i[31]}}, instr_i[31:20]};
+                            illegal_o   = 1'b0;
+                            use_rs1_o   = 1'b1;
+                            use_rs2_o   = 1'b0;
+                            wb_sel_o    = cpu_types::WB_ALU;
+                            alu_op_o    = cpu_types::ALU_XOR;
+                        end
+                    end
+
+                    3'b110: begin
+                        // ORI
+                        if (FULL_RV32I) begin
+                            write_rd_o  = 1'b1;
+                            src_b_imm_o = 1'b1;
+                            imm_o       = {{20{instr_i[31]}}, instr_i[31:20]};
+                            illegal_o   = 1'b0;
+                            use_rs1_o   = 1'b1;
+                            use_rs2_o   = 1'b0;
+                            wb_sel_o    = cpu_types::WB_ALU;
+                            alu_op_o    = cpu_types::ALU_OR;
+                        end
+                    end
+
+                    3'b001: begin
+                        // SLLI
+                        if (FULL_RV32I && funct7 == 7'b0000000) begin
+                            write_rd_o  = 1'b1;
+                            src_b_imm_o = 1'b1;
+                            imm_o       = {27'b0, instr_i[24:20]};
+                            illegal_o   = 1'b0;
+                            use_rs1_o   = 1'b1;
+                            use_rs2_o   = 1'b0;
+                            wb_sel_o    = cpu_types::WB_ALU;
+                            alu_op_o    = cpu_types::ALU_SLL;
+                        end
+                    end
+
 
                     default: ;
                 endcase
@@ -159,6 +336,111 @@ module decode (
                         wb_sel_o  = cpu_types::WB_NONE;
                     end
 
+                    3'b000: begin
+                        // BEQ
+                        if (FULL_RV32I) begin
+                            flow_o      = cpu_types::BR_BEQ;
+                            write_rd_o  = 1'b0;
+                            src_b_imm_o = 1'b0;
+                            imm_o = {
+                                {19{instr_i[31]}},
+                                instr_i[31],
+                                instr_i[7],
+                                instr_i[30:25],
+                                instr_i[11:8],
+                                1'b0
+                            };
+                            illegal_o = 1'b0;
+                            use_rs1_o = 1'b1;
+                            use_rs2_o = 1'b1;
+                            wb_sel_o  = cpu_types::WB_NONE;
+                        end
+                    end
+
+                    3'b100: begin
+                        // BLT
+                        if (FULL_RV32I) begin
+                            flow_o      = cpu_types::BR_BLT;
+                            write_rd_o  = 1'b0;
+                            src_b_imm_o = 1'b0;
+                            imm_o = {
+                                {19{instr_i[31]}},
+                                instr_i[31],
+                                instr_i[7],
+                                instr_i[30:25],
+                                instr_i[11:8],
+                                1'b0
+                            };
+                            illegal_o = 1'b0;
+                            use_rs1_o = 1'b1;
+                            use_rs2_o = 1'b1;
+                            wb_sel_o  = cpu_types::WB_NONE;
+                        end
+                    end
+
+                    3'b101: begin
+                        // BGE
+                        if (FULL_RV32I) begin
+                            flow_o      = cpu_types::BR_BGE;
+                            write_rd_o  = 1'b0;
+                            src_b_imm_o = 1'b0;
+                            imm_o = {
+                                {19{instr_i[31]}},
+                                instr_i[31],
+                                instr_i[7],
+                                instr_i[30:25],
+                                instr_i[11:8],
+                                1'b0
+                            };
+                            illegal_o = 1'b0;
+                            use_rs1_o = 1'b1;
+                            use_rs2_o = 1'b1;
+                            wb_sel_o  = cpu_types::WB_NONE;
+                        end
+                    end
+
+                    3'b110: begin
+                        // BLTU
+                        if (FULL_RV32I) begin
+                            flow_o      = cpu_types::BR_BLTU;
+                            write_rd_o  = 1'b0;
+                            src_b_imm_o = 1'b0;
+                            imm_o = {
+                                {19{instr_i[31]}},
+                                instr_i[31],
+                                instr_i[7],
+                                instr_i[30:25],
+                                instr_i[11:8],
+                                1'b0
+                            };
+                            illegal_o = 1'b0;
+                            use_rs1_o = 1'b1;
+                            use_rs2_o = 1'b1;
+                            wb_sel_o  = cpu_types::WB_NONE;
+                        end
+                    end
+
+                    3'b111: begin
+                        // BGEU
+                        if (FULL_RV32I) begin
+                            flow_o      = cpu_types::BR_BGEU;
+                            write_rd_o  = 1'b0;
+                            src_b_imm_o = 1'b0;
+                            imm_o = {
+                                {19{instr_i[31]}},
+                                instr_i[31],
+                                instr_i[7],
+                                instr_i[30:25],
+                                instr_i[11:8],
+                                1'b0
+                            };
+                            illegal_o = 1'b0;
+                            use_rs1_o = 1'b1;
+                            use_rs2_o = 1'b1;
+                            wb_sel_o  = cpu_types::WB_NONE;
+                        end
+                    end
+
                     default: ;
                 endcase
             end
@@ -172,6 +454,18 @@ module decode (
                 wb_sel_o   = cpu_types::WB_IMM;
             end
 
+            OP_AUIPC: begin
+                // AUIPC
+                if (FULL_RV32I) begin
+                    write_rd_o  = 1'b1;
+                    src_a_pc_o  = 1'b1;
+                    src_b_imm_o = 1'b1;
+                    imm_o       = {instr_i[31:12], 12'b0};
+                    illegal_o   = 1'b0;
+                    wb_sel_o    = cpu_types::WB_ALU;
+                    alu_op_o    = cpu_types::ALU_ADD;
+                end
+            end
 
             OP_JAL: begin
                 // JAL
@@ -218,6 +512,70 @@ module decode (
                         unsigned_load_o = 1'b1;
                     end
 
+                    3'b000: begin
+                        // LB
+                        if (FULL_RV32I) begin
+                            write_rd_o      = 1'b1;
+                            src_b_imm_o     = 1'b1;
+                            imm_o           = {{20{instr_i[31]}}, instr_i[31:20]};
+                            illegal_o       = 1'b0;
+                            use_rs1_o       = 1'b1;
+                            wb_sel_o        = cpu_types::WB_MEM;
+                            alu_op_o        = cpu_types::ALU_ADD;
+                            mem_kind_o      = cpu_types::MEM_LOAD;
+                            size_o          = cpu_types::SIZE_BYTE;
+                            unsigned_load_o = 1'b0;
+                        end
+                    end
+
+                    3'b001: begin
+                        // LH
+                        if (FULL_RV32I) begin
+                            write_rd_o      = 1'b1;
+                            src_b_imm_o     = 1'b1;
+                            imm_o           = {{20{instr_i[31]}}, instr_i[31:20]};
+                            illegal_o       = 1'b0;
+                            use_rs1_o       = 1'b1;
+                            wb_sel_o        = cpu_types::WB_MEM;
+                            alu_op_o        = cpu_types::ALU_ADD;
+                            mem_kind_o      = cpu_types::MEM_LOAD;
+                            size_o          = cpu_types::SIZE_HALF;
+                            unsigned_load_o = 1'b0;
+                        end
+                    end
+
+                    3'b101: begin
+                        // LHU
+                        if (FULL_RV32I) begin
+                            write_rd_o      = 1'b1;
+                            src_b_imm_o     = 1'b1;
+                            imm_o           = {{20{instr_i[31]}}, instr_i[31:20]};
+                            illegal_o       = 1'b0;
+                            use_rs1_o       = 1'b1;
+                            wb_sel_o        = cpu_types::WB_MEM;
+                            alu_op_o        = cpu_types::ALU_ADD;
+                            mem_kind_o      = cpu_types::MEM_LOAD;
+                            size_o          = cpu_types::SIZE_HALF;
+                            unsigned_load_o = 1'b1;
+                        end
+                    end
+
+                    3'b010: begin
+                        // LW
+                        if (FULL_RV32I) begin
+                            write_rd_o      = 1'b1;
+                            src_b_imm_o     = 1'b1;
+                            imm_o           = {{20{instr_i[31]}}, instr_i[31:20]};
+                            illegal_o       = 1'b0;
+                            use_rs1_o       = 1'b1;
+                            wb_sel_o        = cpu_types::WB_MEM;
+                            alu_op_o        = cpu_types::ALU_ADD;
+                            mem_kind_o      = cpu_types::MEM_LOAD;
+                            size_o          = cpu_types::SIZE_WORD;
+                            unsigned_load_o = 1'b0;
+                        end
+                    end
+
                     default: ;
                 endcase
             end
@@ -238,6 +596,42 @@ module decode (
                         alu_op_o   = cpu_types::ALU_ADD;
                         mem_kind_o = cpu_types::MEM_STORE;
                         size_o     = cpu_types::SIZE_BYTE;
+                    end
+
+                    3'b001: begin
+                        // SH
+                        if (FULL_RV32I) begin
+                            src_b_imm_o = 1'b1;
+                            imm_o = {
+                                {20{instr_i[31]}},
+                                instr_i[31:25],
+                                instr_i[11:7]
+                            };
+                            illegal_o  = 1'b0;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_ADD;
+                            mem_kind_o = cpu_types::MEM_STORE;
+                            size_o     = cpu_types::SIZE_HALF;
+                        end
+                    end
+
+                    3'b010: begin
+                        // SW
+                        if (FULL_RV32I) begin
+                            src_b_imm_o = 1'b1;
+                            imm_o = {
+                                {20{instr_i[31]}},
+                                instr_i[31:25],
+                                instr_i[11:7]
+                            };
+                            illegal_o  = 1'b0;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            alu_op_o   = cpu_types::ALU_ADD;
+                            mem_kind_o = cpu_types::MEM_STORE;
+                            size_o     = cpu_types::SIZE_WORD;
+                        end
                     end
 
                     default: ;

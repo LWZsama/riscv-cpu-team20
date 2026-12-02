@@ -124,17 +124,24 @@ TEST_F(DecodeTestbench, UnsupportedITypeInstrTest)
     EXPECT_EQ(top->size_o, 0);
     EXPECT_EQ(top->unsigned_load_o, 0);
 
-    // unsupported SLLI instruction
-    // should be replaced by another unsupported intruction
-    // if SLLI is supported in the future
-    top->instr_i = 0x00101513;
-
+    // SLLI: supported only in full RV32I mode
+    top->instr_i = 0x00101513u;
     top->eval();
 
+#if TB_FULL_RV32I
+    EXPECT_EQ(top->illegal_o, 0);
+    EXPECT_EQ(top->write_rd_o, 1);
+    EXPECT_EQ(top->src_b_imm_o, 1);
+    EXPECT_EQ(top->alu_op_o, 5u);   // ALU_SLL
+    EXPECT_EQ(top->wb_sel_o, 1u);   // WB_ALU
+    EXPECT_EQ(top->use_rs1_o, 1);
+    EXPECT_EQ(top->use_rs2_o, 0);
+#else
+    EXPECT_EQ(top->illegal_o, 1);
     EXPECT_EQ(top->write_rd_o, 0);
     EXPECT_EQ(top->src_b_imm_o, 0);
     EXPECT_EQ(top->alu_op_o, 0);
-    EXPECT_EQ(top->imm_o, 0x00000000);
+    EXPECT_EQ(top->imm_o, 0x00000000u);
     EXPECT_EQ(top->flow_o, 0);
     EXPECT_EQ(top->use_rs1_o, 0);
     EXPECT_EQ(top->use_rs2_o, 0);
@@ -143,6 +150,7 @@ TEST_F(DecodeTestbench, UnsupportedITypeInstrTest)
     EXPECT_EQ(top->mem_kind_o, 0);
     EXPECT_EQ(top->size_o, 0);
     EXPECT_EQ(top->unsigned_load_o, 0);
+#endif
 }
 
 TEST_F(DecodeTestbench, BNETest)
