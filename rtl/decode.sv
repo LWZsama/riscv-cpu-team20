@@ -36,6 +36,8 @@ module decode (
     localparam logic [6:0] OP_LUI    = 7'b0110111;
     localparam logic [6:0] OP_JAL    = 7'b1101111;
     localparam logic [6:0] OP_JALR   = 7'b1100111;
+    localparam logic [6:0] OP_LOAD   = 7'b0000011;
+    localparam logic [6:0] OP_STORE  = 7'b0100011;
 
 
     // control with sign extension
@@ -198,6 +200,48 @@ module decode (
                     wb_sel_o   = cpu_types::WB_LINK;
                     imm_o      = {{20{instr_i[31]}}, instr_i[31:20]};
                 end
+            end
+
+            OP_LOAD: begin
+                case (funct3)
+                    3'b100: begin
+                        // LBU
+                        write_rd_o      = 1'b1;
+                        src_b_imm_o     = 1'b1;
+                        imm_o           = {{20{instr_i[31]}}, instr_i[31:20]};
+                        illegal_o       = 1'b0;
+                        use_rs1_o       = 1'b1;
+                        wb_sel_o        = cpu_types::WB_MEM;
+                        alu_op_o        = cpu_types::ALU_ADD;
+                        mem_kind_o      = cpu_types::MEM_LOAD;
+                        size_o          = cpu_types::SIZE_BYTE;
+                        unsigned_load_o = 1'b1;
+                    end
+
+                    default: ;
+                endcase
+            end
+
+            OP_STORE: begin
+                case (funct3)
+                    3'b000: begin
+                        // SB
+                        src_b_imm_o = 1'b1;
+                        imm_o = {
+                            {20{instr_i[31]}},
+                            instr_i[31:25],
+                            instr_i[11:7]
+                        };
+                        illegal_o  = 1'b0;
+                        use_rs1_o  = 1'b1;
+                        use_rs2_o  = 1'b1;
+                        alu_op_o   = cpu_types::ALU_ADD;
+                        mem_kind_o = cpu_types::MEM_STORE;
+                        size_o     = cpu_types::SIZE_BYTE;
+                    end
+
+                    default: ;
+                endcase
             end
 
 
