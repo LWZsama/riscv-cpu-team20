@@ -229,4 +229,41 @@ public:
     {
         return top->rootp->top__DOT__fault_pc;
     }
+
+
+    // return whether a RAM read completed successfully
+    // on the last rising edge
+    bool busReadValid() const
+    {
+        return top->rootp->top__DOT__bus_read_valid;
+    }
+
+
+    // return whether a RAM write completed successfully
+    // on the last rising edge
+    bool busWriteValid() const
+    {
+        return top->rootp->top__DOT__bus_write_valid;
+    }
+
+
+    // return the destination address of the bus write
+    uint32_t busWriteAddr() const
+    {
+        return top->rootp->top__DOT__bus_write_addr;
+    }
+
+
+    // return the byte write strobe of the bus write
+    uint8_t busWriteStrb() const
+    {
+        return top->rootp->top__DOT__bus_write_strb;
+    }
+
+
+    // return the data of the bus write
+    uint32_t busWriteData() const
+    {
+        return top->rootp->top__DOT__bus_write_data;
+    }
 };

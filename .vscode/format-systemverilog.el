@@ -54,6 +54,7 @@
   "Find the first operand of a wrapped logical expression in an assign statement."
   (save-excursion
     (let ((line (line-beginning-position))
+          (starts-with-paren (eq (char-after) ?\())
           (logical-op (rx (or "&&" "||"))))
       (when (and (not (eolp))
                  (or (null open) (eq (char-after open) ?\())
@@ -75,7 +76,8 @@
             (when anchor
               (goto-char anchor)
               (verilog-forward-syntactic-ws)
-              (while (eq (char-after) ?\()
+              ;; Sibling groups line up at their opening parentheses.
+              (while (and (not starts-with-paren) (eq (char-after) ?\())
                 (forward-char)
                 (verilog-forward-syntactic-ws))
               (when (< (point) line) (current-column)))))))))
@@ -122,6 +124,23 @@
       (dolist (marker markers)
         (goto-char marker)
         (indent-to (1+ column))))))
+
+(defun sv-format-public-flat-rd-markers (start end)
+  "Find the first inline public_flat_rd metacomment on each declaration in a group."
+  (save-excursion
+    (goto-char start)
+    (let ((case-fold-search nil)
+          markers)
+      (while (re-search-forward (rx "/*" (* blank) "verilator" (+ blank)
+                                    "public_flat_rd" (* blank) "*/") end t)
+        (let ((position (match-beginning 0)))
+          (when (and (equal position (nth 8 (save-excursion (syntax-ppss (+ position 2)))))
+                     (not (save-excursion
+                            (goto-char (1+ position))
+                            (verilog-in-escaped-name-p))))
+            (push (copy-marker position t) markers)
+            (forward-line 1))))
+      markers)))
 
 (defun sv-format-align-parameter-initializers (start end)
   "Align initializer operators in the parameter declaration group from START to END."
@@ -215,6 +234,7 @@
 
 (let* ((width (max 1 (string-to-number (or (pop command-line-args-left) "4"))))
        (spaces (not (equal (pop command-line-args-left) "false")))
+       public-flat-rd-groups
        (inhibit-message t)
        (message-log-max nil)
        (coding-system-for-read 'utf-8-unix)
@@ -259,6 +279,9 @@
                 (deactivate-mark)
                 (when (eq (cadr key) 'parameter)
                   (sv-format-align-parameter-initializers start end))
+                (let ((markers (sv-format-public-flat-rd-markers start end)))
+                  (when (cdr markers)
+                    (push markers public-flat-rd-groups)))
                 (goto-char end)
                 (set-marker end nil)))))))
 
@@ -317,4 +340,7 @@
                 (goto-char end)
                 (set-marker end nil)))))))
     (sv-format-align-assignments)
+    ;; Port formatting can move signal names, so align their annotations last.
+    (dolist (markers public-flat-rd-groups)
+      (sv-format-align-columns markers))
     (princ (buffer-string))))
