@@ -1,7 +1,8 @@
 `include "cpu_types.svh"
 
 module top #(
-    DATA_WIDTH = 32
+    DATA_WIDTH = 32,
+    parameter bit FULL_RV32I = 1'b1
 ) (
     input  logic                  clk,
     input  logic                  rst,
@@ -89,7 +90,9 @@ module top #(
         .err_o   (fetch_err)
     );
 
-    decode my_decode (
+    decode #(
+        .FULL_RV32I (FULL_RV32I)
+    ) my_decode (
         .instr_i         (instr),
         .write_rd_o      (reg_write),
         .src_b_imm_o     (alu_src),
@@ -210,5 +213,15 @@ module top #(
 
     // select the write direction for store instructions
     assign d_we = (mem_kind == cpu_types::MEM_STORE);
+
+    // issue a data memory request only for a valid load or store
+/*    assign d_req = (mem_kind == cpu_types::MEM_LOAD ||
+                    mem_kind == cpu_types::MEM_STORE) &&
+                    !rst &&
+                    !fault &&
+                    !fetch_err &&
+                    !illegal &&
+                    !branch_fault &&
+                    !lsu_misaligned;    */
 
 endmodule
