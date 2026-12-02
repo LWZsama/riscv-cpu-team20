@@ -36,6 +36,42 @@ module branch_unit (
                            {{31{1'b1}}, 1'b0};
             end
 
+            cpu_types::BR_BEQ: begin
+                if (rs1_value_i == rs2_value_i) begin
+                    taken_o  = 1'b1;
+                    target_o = pc_i + imm_i;
+                end
+            end
+
+            cpu_types::BR_BLT: begin
+                if ($signed(rs1_value_i) < $signed(rs2_value_i)) begin
+                    taken_o  = 1'b1;
+                    target_o = pc_i + imm_i;
+                end
+            end
+
+            cpu_types::BR_BGE: begin
+                if ($signed(rs1_value_i) >= $signed(rs2_value_i)) begin
+                    taken_o  = 1'b1;
+                    target_o = pc_i + imm_i;
+                end
+            end
+
+            cpu_types::BR_BLTU: begin
+                if (rs1_value_i < rs2_value_i) begin
+                    taken_o  = 1'b1;
+                    target_o = pc_i + imm_i;
+                end
+            end
+
+            cpu_types::BR_BGEU: begin
+                if (rs1_value_i >= rs2_value_i) begin
+                    taken_o  = 1'b1;
+                    target_o = pc_i + imm_i;
+                end
+            end
+
+
             default: ;
         endcase
 

@@ -49,6 +49,32 @@ module top #(
     logic [31:0] next_pc;
     logic        fetch_err;
 
+    /* verilator lint_off UNUSEDSIGNAL */
+
+    // memory operation control
+    logic [1:0] mem_kind;
+    logic [1:0] size;
+    logic       unsigned_load;
+
+    // LSU
+    logic [31:0] eff_addr;
+    logic [31:0] load_value;
+    logic        lsu_misaligned;
+
+    // data memory request
+    logic        d_req;
+    logic        d_we;
+    logic [31:0] d_addr;
+    logic [31:0] d_wdata;
+    logic [3:0]  d_wstrb;
+
+    // data memory response
+    logic        d_done;
+    logic        d_err;
+    logic [31:0] d_rdata;
+
+    /* verilator lint_on UNUSEDSIGNAL */
+
     pc my_pc (
         .clk_i     (clk),
         .rst_i     (rst),
@@ -76,13 +102,13 @@ module top #(
         /* verilator lint_off PINCONNECTEMPTY */
         .use_rs1_o       (),
         .use_rs2_o       (),
+        /* verilator lint_on PINCONNECTEMPTY */
         .wb_sel_o        (wb_sel),
         .alu_op_o        (alu_op),
         .src_a_pc_o      (src_a_pc),
-        .mem_kind_o      (),
-        .size_o          (),
-        .unsigned_load_o ()
-        /* verilator lint_on PINCONNECTEMPTY */
+        .mem_kind_o      (mem_kind),
+        .size_o          (size),
+        .unsigned_load_o (unsigned_load)
     );
 
     branch_unit my_branch_unit (
@@ -181,5 +207,8 @@ module top #(
                         !branch_fault && !fetch_err;
     
     assign branch_fault = pc_src && branch_misaligned;
+
+    // select the write direction for store instructions
+    assign d_we = (mem_kind == cpu_types::MEM_STORE);
 
 endmodule
