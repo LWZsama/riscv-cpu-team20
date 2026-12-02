@@ -50,20 +50,53 @@
         (goto-char lint-end)))
     (goto-char end)))
 
+(defun sv-format-logical-continuation-column (open)
+  "Find the first operand of a wrapped logical expression in an assign statement."
+  (save-excursion
+    (let ((line (line-beginning-position))
+          (logical-op (rx (or "&&" "||"))))
+      (when (and (not (eolp))
+                 (or (null open) (eq (char-after open) ?\())
+                 (or (looking-at-p logical-op)
+                     (save-excursion
+                       (verilog-backward-syntactic-ws)
+                       (and (>= (- (point) (point-min)) 2)
+                            (progn (backward-char 2) (looking-at-p logical-op))))))
+        (verilog-beg-of-statement)
+        (when (and (< (point) line) (looking-at-p "assign\\_>"))
+          (let ((anchor (and open (1+ open))))
+            (when anchor (goto-char anchor))
+            ;; A comma starts another net assignment or another argument.
+            (while (verilog-re-search-forward "[,=]" line t)
+              (when (and (eq open (nth 1 (syntax-ppss)))
+                         (not (verilog-in-escaped-name-p)))
+                (cond ((eq (char-before) ?,) (setq anchor (and open (point))))
+                      ((null anchor) (setq anchor (point))))))
+            (when anchor
+              (goto-char anchor)
+              (verilog-forward-syntactic-ws)
+              (while (eq (char-after) ?\()
+                (forward-char)
+                (verilog-forward-syntactic-ws))
+              (when (< (point) line) (current-column)))))))))
+
 (defun sv-format-indent-line ()
-  "Indent code, preserving comments and using block indentation for braces."
+  "Indent code while preserving comments and handwritten expression line breaks."
   (unless (sv-format-opaque-line-p)
     (save-excursion
       (back-to-indentation)
-      (let ((open (nth 1 (syntax-ppss))))
-        (if (and open (eq (char-after open) ?\{)
-                 (eq (car (verilog-calculate-indent)) 'cparenexp)
-                 (not (verilog-in-coverage-p))
-                 (not (verilog-in-struct-nested-p)))
-            (indent-line-to
-             (+ (save-excursion (goto-char open) (current-indentation))
-                (if (eq (char-after) ?\}) 0 verilog-indent-level)))
-          (verilog-indent-line))))))
+      (let* ((open (nth 1 (syntax-ppss)))
+             (column (sv-format-logical-continuation-column open)))
+        (cond
+         (column (indent-line-to column))
+         ((and open (eq (char-after open) ?\{)
+               (eq (car (verilog-calculate-indent)) 'cparenexp)
+               (not (verilog-in-coverage-p))
+               (not (verilog-in-struct-nested-p)))
+          (indent-line-to
+           (+ (save-excursion (goto-char open) (current-indentation))
+              (if (eq (char-after) ?\}) 0 verilog-indent-level))))
+         (t (verilog-indent-line)))))))
 
 (defun sv-format-declaration-group-key ()
   "Return the declaration kind and indentation at point, or nil."
