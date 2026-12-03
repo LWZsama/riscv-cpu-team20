@@ -32,6 +32,102 @@ protected:
     }
 };
 
+class SingleControlTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/single_control.S";
+    }
+};
+
+class OfficialAddiBneTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/1_addi_bne.s";
+    }
+};
+
+class OfficialLiAddTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/2_li_add.s";
+    }
+};
+
+class OfficialJalRetTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/4_jal_ret.s";
+    }
+};
+
+class OfficialLbuSbTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/3_lbu_sb.s";
+    }
+};
+
+class FaultIllegalWordTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/fault_illegal.S";
+    }
+};
+
+class FaultJalTargetTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/fault_jal.S";
+    }
+};
+
+class FaultFetchTargetTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/fault_fetch.S";
+    }
+};
+
+class FaultTriggerWriteTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/fault_trigger_write.S";
+    }
+};
+
+class FaultReservedReadTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/fault_reserved_read.S";
+    }
+};
+
+bool dataMemoryAvailable()
+{
+    const auto rtl_dir = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "rtl";
+    return std::filesystem::is_regular_file(rtl_dir / "dmem.sv");
+}
+
 TEST_F(CpuTestbench, BaseProgramTest)
 {
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
@@ -234,6 +330,263 @@ TEST_F(FetchOutOfRangeTestbench, FetchOutOfRange)
 }
 
 
+
+TEST_F(SingleControlTestbench, LinkWritesAndReturn)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const uint32_t expectedPCs[] = {
+        0xBFC00000u, 0xBFC00004u, 0xBFC00008u, 0xBFC0000Cu,
+        0xBFC00014u, 0xBFC00020u, 0xBFC00024u, 0xBFC00018u
+    };
+
+    for (unsigned i = 0; i < 8; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+        ASSERT_TRUE(retireValid());
+        EXPECT_EQ(retirePC(), expectedPCs[i]);
+
+        if (i == 4)
+        {
+            EXPECT_TRUE(retireWrite());
+            EXPECT_EQ(retireRD(), 1u);
+            EXPECT_EQ(retireValue(), 0xBFC00018u);
+        }
+        if (i == 6)
+        {
+            EXPECT_TRUE(retireWrite());
+            EXPECT_EQ(retireRD(), 5u);
+            EXPECT_EQ(retireValue(), 0xBFC00028u);
+        }
+    }
+
+    EXPECT_EQ(top->a0, 11u);
+    EXPECT_FALSE(retireWrite());
+    EXPECT_EQ(retireRD(), 0u);
+    EXPECT_EQ(retireValue(), 0u);
+}
+
+TEST_F(OfficialAddiBneTestbench, FinalResult)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+    for (int i = 0; i < CYCLES; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+    }
+    EXPECT_EQ(top->a0, 254u);
+}
+
+TEST_F(OfficialLiAddTestbench, FinalResult)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+    for (int i = 0; i < CYCLES; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+    }
+    EXPECT_EQ(top->a0, 1000u);
+}
+
+TEST_F(OfficialJalRetTestbench, FinalResult)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+    for (int i = 0; i < CYCLES; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+    }
+    EXPECT_EQ(top->a0, 53u);
+}
+
+TEST_F(OfficialLbuSbTestbench, ByteStoresAndLoads)
+{
+    if (!dataMemoryAvailable())
+        GTEST_SKIP() << "Waiting for Michael's dmem.sv and shared data bus wiring";
+
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const uint32_t expectedData[] = {0x00000064u, 0x0000c800u};
+    const unsigned expectedMask[] = {1u, 2u};
+    unsigned writes = 0;
+    unsigned reads = 0;
+
+    for (int i = 0; i < CYCLES; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+
+        if (busWriteValid())
+        {
+            ASSERT_LT(writes, 2u);
+            EXPECT_EQ(busWriteAddr(), 0x10000u);
+            EXPECT_EQ(busWriteStrb(), expectedMask[writes]);
+            EXPECT_EQ(busWriteData(), expectedData[writes]);
+            ++writes;
+        }
+        if (busReadValid())
+            ++reads;
+    }
+
+    EXPECT_EQ(writes, 2u);
+    EXPECT_EQ(reads, 2u);
+    EXPECT_EQ(top->a0, 300u);
+}
+
+TEST_F(FaultIllegalWordTestbench, LatchesIllegalFault)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+    const uint32_t site = symbolPC("fault_site");
+
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 3u);
+    EXPECT_EQ(faultPC(), site);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
+
+    for (int i = 0; i < 4; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        EXPECT_TRUE(fault());
+        EXPECT_EQ(faultCode(), 3u);
+        EXPECT_EQ(faultPC(), site);
+        EXPECT_FALSE(retireValid());
+        EXPECT_FALSE(retireWrite());
+        EXPECT_FALSE(busReadValid());
+        EXPECT_FALSE(busWriteValid());
+    }
+}
+
+TEST_F(FaultJalTargetTestbench, RejectsMisalignedJump)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+    const uint32_t site = symbolPC("fault_site");
+
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 2u);
+    EXPECT_EQ(faultPC(), site);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
+
+    for (int i = 0; i < 4; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        EXPECT_TRUE(fault());
+        EXPECT_EQ(faultCode(), 2u);
+        EXPECT_EQ(faultPC(), site);
+        EXPECT_FALSE(retireValid());
+        EXPECT_FALSE(retireWrite());
+        EXPECT_FALSE(busReadValid());
+        EXPECT_FALSE(busWriteValid());
+    }
+}
+
+TEST_F(FaultFetchTargetTestbench, RejectsOutOfRangeFetch)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    for (int i = 0; i < 2; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+        ASSERT_TRUE(retireValid());
+    }
+    EXPECT_EQ(retirePC(), symbolPC("jump_site"));
+
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 1u);
+    EXPECT_EQ(faultPC(), 0xBFC01000u);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
+
+    for (int i = 0; i < 4; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        EXPECT_TRUE(fault());
+        EXPECT_EQ(faultCode(), 1u);
+        EXPECT_EQ(faultPC(), 0xBFC01000u);
+        EXPECT_FALSE(retireValid());
+        EXPECT_FALSE(retireWrite());
+        EXPECT_FALSE(busReadValid());
+        EXPECT_FALSE(busWriteValid());
+    }
+}
+
+TEST_F(FaultTriggerWriteTestbench, RejectsReadOnlyTriggerWrite)
+{
+    if (!dataMemoryAvailable())
+        GTEST_SKIP() << "Waiting for Michael's dmem.sv and shared data bus wiring";
+
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+    const uint32_t site = symbolPC("fault_site");
+
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    ASSERT_TRUE(retireValid());
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 5u);
+    EXPECT_EQ(faultPC(), site);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
+    EXPECT_FALSE(busWriteValid());
+
+    for (int i = 0; i < 4; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        EXPECT_TRUE(fault());
+        EXPECT_EQ(faultCode(), 5u);
+        EXPECT_EQ(faultPC(), site);
+        EXPECT_FALSE(retireValid());
+        EXPECT_FALSE(retireWrite());
+        EXPECT_FALSE(busReadValid());
+        EXPECT_FALSE(busWriteValid());
+    }
+}
+
+TEST_F(FaultReservedReadTestbench, RejectsReservedAddress)
+{
+    if (!dataMemoryAvailable())
+        GTEST_SKIP() << "Waiting for Michael's dmem.sv and shared data bus wiring";
+
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+    const uint32_t site = symbolPC("fault_site");
+
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 5u);
+    EXPECT_EQ(faultPC(), site);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
+    EXPECT_FALSE(busReadValid());
+    EXPECT_FALSE(busWriteValid());
+    EXPECT_EQ(top->a0, 0u);
+
+    for (int i = 0; i < 4; ++i)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        EXPECT_TRUE(fault());
+        EXPECT_EQ(faultCode(), 5u);
+        EXPECT_EQ(faultPC(), site);
+        EXPECT_FALSE(retireValid());
+        EXPECT_FALSE(retireWrite());
+        EXPECT_FALSE(busReadValid());
+        EXPECT_FALSE(busWriteValid());
+    }
+}
 
 // Note this is how we are going to test your CPU. Do not worry about this for
 // now, as it requires a lot more instructions to function
