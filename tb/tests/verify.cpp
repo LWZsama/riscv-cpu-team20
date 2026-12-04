@@ -122,9 +122,20 @@ protected:
     }
 };
 
+class LoadX0Testbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/load_x0.S";
+    }
+};
+
 bool dataMemoryAvailable()
 {
-    const auto rtl_dir = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "rtl";
+    const auto rtl_dir = std::filesystem::path(__FILE__).
+        parent_path().parent_path().parent_path() / "rtl";
+
     return std::filesystem::is_regular_file(rtl_dir / "dmem.sv");
 }
 
@@ -581,6 +592,36 @@ TEST_F(FaultReservedReadTestbench, RejectsReservedAddress)
         EXPECT_FALSE(busWriteValid());
     }
 }
+
+TEST_F(LoadX0Testbench, PreservesLoadSideEffects)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const uint32_t good = symbolPC("good");
+    const uint32_t bad = symbolPC("bad");
+
+    bool good_retired = false;
+
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+
+        if (retireValid()){
+            ASSERT_FALSE(good_retired);
+            EXPECT_EQ(retirePC(), good);
+            EXPECT_FALSE(retireWrite());
+            good_retired = true;
+        }
+    }
+
+    EXPECT_TRUE(good_retired);
+    ASSERT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 5u);
+    EXPECT_EQ(faultPC(), bad);
+    EXPECT_FALSE(retireValid());
+    EXPECT_EQ(top->a0, 0u);
+}
+
 
 // Note this is how we are going to test your CPU. Do not worry about this for
 // now, as it requires a lot more instructions to function
