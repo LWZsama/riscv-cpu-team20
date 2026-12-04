@@ -34,7 +34,12 @@ def main():
     entries = []
     for source in sorted((root / "tb/tests").glob("*.cpp")):
         module = source.stem[:-3] if source.stem.endswith("_tb") else source.stem
-        module = "top" if source.name == "verify.cpp" else module.split("-")[0]
+
+        if source.name in {"verify.cpp", "f1_tb.cpp", "pdf_tb.cpp"}:
+            module = "top"
+        else:
+            module = module.split("-")[0]
+        
         build_dir = root / "tb/build/intellisense" / module
         build_dir.mkdir(parents=True, exist_ok=True)
 
