@@ -181,15 +181,27 @@ module top #(
         .rs1_value_i  (rs1_value),
         .rs2_value_i  (rs2_value),
         .imm_i        (imm_op),
-        .load_value_i (32'd0),
+        .load_value_i (load_value),
         .src_a_pc_i   (src_a_pc),
         .src_b_imm_i  (alu_src),
         .alu_op_i     (alu_op),
         .wb_sel_i     (wb_sel),
-        /* verilator lint_off PINCONNECTEMPTY */
-        .alu_result_o (),
-        /* verilator lint_on PINCONNECTEMPTY */
+        .alu_result_o (eff_addr),
         .wb_value_o   (wb_value)
+    );
+
+    lsu my_lsu (
+        .eff_addr_i     (eff_addr),
+        .store_value_i  (rs2_value),
+        .read_word_i    (d_rdata),
+        .mem_kind_i     (mem_kind),
+        .size_i         (size),
+        .unsigned_load_i(unsigned_load),
+        .word_addr_o    (d_addr),
+        .wdata_o        (d_wdata),
+        .wstrb_o        (d_wstrb),
+        .load_value_o   (load_value),
+        .misaligned_o   (lsu_misaligned)
     );
 
     always_ff @(posedge clk) begin
@@ -270,14 +282,14 @@ module top #(
     assign d_we = (mem_kind == cpu_types::MEM_STORE);
 
     // issue a data memory request only for a valid load or store
-/*    assign d_req = (mem_kind == cpu_types::MEM_LOAD ||
+    assign d_req = (mem_kind == cpu_types::MEM_LOAD ||
                     mem_kind == cpu_types::MEM_STORE) &&
                     !rst &&
                     !fault &&
                     !fetch_err &&
                     !illegal &&
                     !branch_fault &&
-                    !lsu_misaligned;    */
+                    !lsu_misaligned;
 
     // decode the data memory address
     assign trigger_sel = (d_addr == 32'h00000000);
