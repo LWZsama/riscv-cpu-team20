@@ -115,6 +115,19 @@ module top #(
         .err_o   (fetch_err)
     );
 
+    dmem u_dmem (
+        .clk     (clk),
+        .rst     (rst),
+        .req_i   (ram_req),
+        .we_i    (d_we),
+        .addr_i  (d_addr),
+        .wdata_i (d_wdata),
+        .wstrb_i (d_wstrb),
+        .done_o  (ram_done),
+        .err_o   (ram_err),
+        .rdata_o (ram_rdata)
+    );
+
     decode #(
         .FULL_RV32I (FULL_RV32I)
     ) my_decode (
