@@ -131,6 +131,15 @@ protected:
     }
 };
 
+class JalrSameRegTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/jalr_same_reg.S";
+    }
+};
+
 bool dataMemoryAvailable()
 {
     const auto rtl_dir = std::filesystem::path(__FILE__).
@@ -621,6 +630,48 @@ TEST_F(LoadX0Testbench, PreservesLoadSideEffects)
     EXPECT_FALSE(retireValid());
     EXPECT_EQ(top->a0, 0u);
 }
+
+TEST_F(JalrSameRegTestbench, UsesOldSourceRegister)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const uint32_t start = symbolPC("_start");
+    const uint32_t target = symbolPC("target");
+    const uint32_t jump_site = symbolPC("jump_site");
+
+    const uint32_t expected_pc[] = {
+        start, jump_site, target
+    };
+
+    const uint32_t expected_rd[] = {
+        1u, 1u, 10u
+    };
+
+    const uint32_t expected_value[] = {
+        target, jump_site + 4u, jump_site + 4u
+    };
+
+    unsigned retired = 0;
+
+    for (int i = 0; i < CYCLES && retired < 3; i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+
+        if (retireValid()){
+            EXPECT_EQ(retirePC(), expected_pc[retired]);
+            EXPECT_TRUE(retireWrite());
+            EXPECT_EQ(retireRD(), expected_rd[retired]);
+            EXPECT_EQ(retireValue(), expected_value[retired]);
+
+            retired++;
+        }
+    }
+
+    ASSERT_EQ(retired, 3u);
+    EXPECT_EQ(top->a0, jump_site + 4u);
+}
+
 
 
 // Note this is how we are going to test your CPU. Do not worry about this for
