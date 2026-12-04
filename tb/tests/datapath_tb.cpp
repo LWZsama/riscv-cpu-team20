@@ -1,4 +1,5 @@
 #include "base_testbench.h"
+#include <cstdint>
 
 unsigned int ticks = 0;
 
@@ -112,6 +113,58 @@ TEST_F(DatapathTestbench, UnknownAluOperation)
 
     EXPECT_EQ(top->alu_result_o, 0u);
     EXPECT_EQ(top->wb_value_o, 0u);
+}
+
+TEST_F(DatapathTestbench, AuipcUsesPcAndUpperImmediate)
+{
+    top->pc_i = 0xBFC00014u;
+    top->rs1_value_i = 5;
+    top->rs2_value_i = 7;
+    top->imm_i = 0xffffe000u;
+    top->src_a_pc_i = 1;
+    top->src_b_imm_i = 1;
+    top->alu_op_i = 0;
+    top->wb_sel_i = 1;
+    top->eval();
+
+    EXPECT_EQ(top->alu_result_o, 0xbfbfe014u);
+    EXPECT_EQ(top->wb_value_o, 0xbfbfe014u);
+}
+
+TEST_F(DatapathTestbench, ImmediateAluAndShiftBoundaries)
+{
+    top->rs1_value_i = 0x80000005u;
+    top->imm_i = 0xffffffffu;
+    top->src_b_imm_i = 1;
+    top->wb_sel_i = 1;
+
+    const unsigned operations[] = {0u, 8u, 9u, 4u, 3u, 2u};
+    const std::uint32_t expected[] = {
+        0x80000004u, 1u, 1u, 0x7ffffffau, 0xffffffffu, 0x80000005u
+    };
+    for (unsigned i = 0; i < 6; ++i)
+    {
+        top->alu_op_i = operations[i];
+        top->eval();
+        EXPECT_EQ(top->wb_value_o, expected[i]);
+    }
+
+    top->imm_i = 0;
+    top->alu_op_i = 5;
+    top->eval();
+    EXPECT_EQ(top->wb_value_o, 0x80000005u);
+
+    top->imm_i = 31;
+    top->eval();
+    EXPECT_EQ(top->wb_value_o, 0x80000000u);
+
+    top->alu_op_i = 6;
+    top->eval();
+    EXPECT_EQ(top->wb_value_o, 1u);
+
+    top->alu_op_i = 7;
+    top->eval();
+    EXPECT_EQ(top->wb_value_o, 0xffffffffu);
 }
 
 int main(int argc, char **argv)
