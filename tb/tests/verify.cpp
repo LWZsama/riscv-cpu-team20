@@ -1,5 +1,6 @@
 #include "cpu_testbench.h"
 #include <cstdlib>
+#include <array>
 
 #define CYCLES 10000
 
@@ -32,6 +33,51 @@ protected:
     }
 };
 
+#if TB_FULL_RV32I
+class Rv32iAluTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/rv32i_alu.S";
+    }
+};
+
+class Rv32iFlowTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/rv32i_flow.S";
+    }
+};
+
+class Rv32iMemTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/rv32i_mem.S";
+    }
+    std::string dataSource() const override
+    {
+        return "asm/rv32i_mem.mem";
+    }
+};
+
+class Rv32iFaultTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/rv32i_fault.S";
+    }
+    std::string dataSource() const override{
+        return "asm/rv32i_mem.mem";
+    }
+};
+#endif
+
 TEST_F(CpuTestbench, BaseProgramTest)
 {
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
@@ -55,22 +101,24 @@ TEST_F(CpuTestbench, BaseProgramTest)
 
     constexpr uint32_t expectedPCs[] = {
         0x00, 0x04, 0x08, 0x0C,
-        0x10, 0x14, 0x0C
-    };
+        0x10, 0x14, 0x0C};
 
     for (int i = 0; i < CYCLES; i++)
     {
         ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
         ASSERT_EQ(fault(), false) << "Unexpected CPU fault at cycle " << i;
 
-        if (retireValid()) {
+        if (retireValid())
+        {
             uint32_t currentPCOffset = retirePC() - 0xBFC00000u;
 
-            if (retireCount < 7) {
+            if (retireCount < 7)
+            {
                 EXPECT_EQ(currentPCOffset, expectedPCs[retireCount]);
             }
-            
-            if (previousPCOffset == 0x14 && currentPCOffset == 0x18) {
+
+            if (previousPCOffset == 0x14 && currentPCOffset == 0x18)
+            {
                 sawFallthrough = true;
             }
 
@@ -78,7 +126,8 @@ TEST_F(CpuTestbench, BaseProgramTest)
             retireCount++;
         }
 
-        if (i == 0){
+        if (i == 0)
+        {
             // first instruction: addi t1, zero, 255
             EXPECT_EQ(retireValid(), true);
             EXPECT_EQ(retirePC(), 0xBFC00000u);
@@ -89,7 +138,8 @@ TEST_F(CpuTestbench, BaseProgramTest)
             EXPECT_EQ(retireValue(), 255);
         }
 
-        if (i == 5){
+        if (i == 5)
+        {
             // first BNE: no register writeback
             EXPECT_EQ(retireValid(), true);
             EXPECT_EQ(retireWrite(), false);
@@ -99,7 +149,8 @@ TEST_F(CpuTestbench, BaseProgramTest)
 
         uint32_t current = top->a0;
 
-        if (current == previous){
+        if (current == previous)
+        {
             continue;
         }
 
@@ -107,11 +158,13 @@ TEST_F(CpuTestbench, BaseProgramTest)
 
         ASSERT_EQ(current, expected) << "Unexpected counter value at cycle " << i;
 
-        if (previous == 254){
+        if (previous == 254)
+        {
             reseted = true;
         }
 
-        if (reseted && previous == 0 && current == 1){
+        if (reseted && previous == 0 && current == 1)
+        {
             success = true;
             break;
         }
@@ -121,7 +174,7 @@ TEST_F(CpuTestbench, BaseProgramTest)
     EXPECT_TRUE(sawFallthrough) << "BNE never fell through from 0x14 to 0x18";
 
     EXPECT_GE(retireCount, 7) << "Fewer than 7 instructions retired";
-    
+
     if (!success)
     {
         FAIL() << "Counter failed 0 -> 254 -> 0 ->1";
@@ -233,8 +286,6 @@ TEST_F(FetchOutOfRangeTestbench, FetchOutOfRange)
     EXPECT_EQ(faultPC(), 0xBFC01000u);
 }
 
-
-
 // Note this is how we are going to test your CPU. Do not worry about this for
 // now, as it requires a lot more instructions to function
 // TEST_F(CpuTestbench, Return5Test)
@@ -243,6 +294,229 @@ TEST_F(FetchOutOfRangeTestbench, FetchOutOfRange)
 //     runSimulation(100);
 //     EXPECT_EQ(top->a0, 5);
 // }
+
+#if TB_FULL_RV32I
+TEST_F(Rv32iAluTestbench, StoresAluResults)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const auto auipcPC = symbolPC("auipc_probe");
+    const std::array<uint32_t, 21> expected{
+        0x80000026u, 0x7FFFFFE4u, 0x00000001u, 0x80000025u,
+        0x80000024u, 0x0000000Au, 0x40000002u, 0xC0000002u,
+        0x00000001u, 0x00000000u, 0x80000004u, 0x00000001u,
+        0x00000001u, 0x7FFFFFFAu, 0xFFFFFFFFu, 0x80000005u,
+        0x0000000Au, 0x40000002u, 0xC0000002u, 0xABCDE000u,
+        auipcPC - 0x2000u};
+    std::size_t storeIndex = 0;
+    bool sawDependentWrite = false;
+
+    for (int cycle = 0; cycle < 1000; ++cycle)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+
+        if (retireValid() && retireWrite() && retireRD() == 29u)
+        {
+            EXPECT_EQ(retireValue(), 0x80000027u);
+            sawDependentWrite = true;
+        }
+        if (busWriteValid())
+        {
+            EXPECT_EQ(busWriteAddr(), 0x1100u + 4u * storeIndex);
+            EXPECT_EQ(busWriteStrb(), 0xFu);
+            EXPECT_EQ(busWriteData(), expected[storeIndex]);
+            ++storeIndex;
+            if (storeIndex == expected.size())
+            {
+                break;
+            }
+        }
+    }
+
+    EXPECT_EQ(storeIndex, expected.size()) << "ALU program did not store all 21 results";
+    EXPECT_TRUE(sawDependentWrite);
+}
+
+TEST_F(Rv32iFlowTestbench, ChecksBranchResults)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const auto wrongPathPC = symbolPC("wrong_path_store");
+    const std::array<uint32_t, 3> expected{0x26u, 0x29u, 0x1Au};
+    std::size_t storeIndex = 0;
+
+    const auto jalPC = symbolPC("jal_probe");
+    const auto jalrPC = symbolPC("jalr_probe");
+    const auto targetPC = symbolPC("jalr_target");
+
+    bool sawJal = false;
+    bool sawJalr = false;
+    bool reachedTarget = false;
+
+    for (int cycle = 0; cycle < 1000; ++cycle)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+
+        if (busWriteValid())
+        {
+            ASSERT_LT(storeIndex, expected.size());
+            EXPECT_EQ(busWriteAddr(), 0x1100u + 4u * storeIndex);
+            EXPECT_EQ(busWriteStrb(), 0xFu);
+            EXPECT_EQ(busWriteData(), expected[storeIndex]);
+            ++storeIndex;
+        }
+
+        if (retireValid())
+        {
+            const auto pc = retirePC();
+            EXPECT_NE(pc, wrongPathPC) << "Wrong-path store retired";
+
+            if (pc == jalPC)
+            {
+                EXPECT_TRUE(retireWrite());
+                EXPECT_EQ(retireRD(), 1u);
+                EXPECT_EQ(retireValue(), jalPC + 4u);
+                sawJal = true;
+            }
+            else if (pc == jalrPC)
+            {
+                EXPECT_TRUE(sawJal);
+                EXPECT_TRUE(retireWrite());
+                EXPECT_EQ(retireRD(), 5u);
+                EXPECT_EQ(retireValue(), jalrPC + 4u);
+                sawJalr = true;
+            }
+            else if (pc == targetPC)
+            {
+                EXPECT_TRUE(sawJalr);
+                reachedTarget = true;
+                break;
+            }
+        }
+    }
+
+    EXPECT_EQ(storeIndex, expected.size()) << "flow program did not store all three branch bitmaps";
+    EXPECT_TRUE(sawJal) << "jal_probe did not retire";
+    EXPECT_TRUE(sawJalr) << "jalr_probe did not retire";
+    EXPECT_TRUE(reachedTarget) << "jalr_target did not retire";
+}
+
+TEST_F(Rv32iMemTestbench, ChecksMemoryOperations)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const auto donePC = symbolPC("done");
+    const std::array<unsigned, 9> expectedRegisters{
+        20u, 21u, 22u, 23u, 24u, 28u, 25u, 26u, 27u
+    };
+    const std::array<uint32_t, 9> expectedValues{
+        0xFFFFFF80u, 0x00000080u, 0xFFFF80FFu, 0x000080FFu,
+        0x80FF7F01u, 0x80FF7F02u, 0x80FFCD01u, 0xA5B6CD01u,
+        0x11223344u
+    };
+    const std::array<unsigned, 3> expectedMasks{0x2u, 0xCu, 0xFu};
+    const std::array<uint32_t, 3> expectedStoreData{
+        0x0000CD00u, 0xA5B60000u, 0x11223344u
+    };
+
+    std::size_t writebackIndex = 0;
+    std::size_t storeIndex = 0;
+    bool reachedDone = false;
+
+    for (int cycle = 0; cycle < 1000; ++cycle)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+
+        if (busWriteValid())
+        {
+            ASSERT_LT(storeIndex, expectedStoreData.size());
+            EXPECT_EQ(busWriteAddr(), 0x10000u);
+            EXPECT_EQ(busWriteStrb(), expectedMasks[storeIndex]);
+            EXPECT_EQ(busWriteData(), expectedStoreData[storeIndex]);
+            ++storeIndex;
+        }
+
+        if (retireValid() && retireWrite() &&
+            retireRD() >= 20u && retireRD() <= 28u)
+        {
+            ASSERT_LT(writebackIndex, expectedValues.size());
+            EXPECT_EQ(retireRD(), expectedRegisters[writebackIndex]);
+            EXPECT_EQ(retireValue(), expectedValues[writebackIndex])
+                << "Writeback index " << writebackIndex;
+            ++writebackIndex;
+        }
+
+        if (retireValid() && retirePC() == donePC)
+        {
+            reachedDone = true;
+            break;
+        }
+    }
+
+    EXPECT_TRUE(reachedDone) << "Memory program did not reach done";
+    EXPECT_EQ(writebackIndex, expectedValues.size());
+    EXPECT_EQ(storeIndex, expectedStoreData.size());
+}
+
+TEST_F(Rv32iFaultTestbench, StopsOnMisalignedStore)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const auto badStorePC = symbolPC("bad_store");
+    const auto afterBadStorePC = symbolPC("after_bad_store");
+    unsigned writes = 0;
+
+    for (int cycle = 0; cycle < 1000; ++cycle)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+
+        if (retireValid())
+        {
+            EXPECT_NE(retirePC(), badStorePC);
+            EXPECT_NE(retirePC(), afterBadStorePC);
+        }
+
+        EXPECT_FALSE(busReadValid());
+        if (busWriteValid())
+        {
+            ++writes;
+            ASSERT_EQ(writes, 1u) << "Unexpected second RAM write";
+            EXPECT_FALSE(fault());
+            EXPECT_EQ(busWriteAddr(), 0x10000u);
+            EXPECT_EQ(busWriteStrb(), 0x2u);
+            EXPECT_EQ(busWriteData(), 0x0000CD00u);
+        }
+
+        if (fault())
+        {
+            break;
+        }
+    }
+
+    ASSERT_TRUE(fault()) << "Misaligned store did not fault";
+    EXPECT_EQ(faultCode(), 4u);
+    EXPECT_EQ(faultPC(), badStorePC);
+    EXPECT_EQ(writes, 1u);
+
+    for (int cycle = 0; cycle < 4; ++cycle)
+    {
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        EXPECT_TRUE(fault());
+        EXPECT_EQ(faultCode(), 4u);
+        EXPECT_EQ(faultPC(), badStorePC);
+        EXPECT_FALSE(retireValid());
+        EXPECT_FALSE(busReadValid());
+        EXPECT_FALSE(busWriteValid());
+    }
+}
+#endif
 
 int main(int argc, char **argv)
 {
