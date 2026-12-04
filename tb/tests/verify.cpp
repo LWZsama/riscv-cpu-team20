@@ -526,9 +526,6 @@ TEST_F(FaultFetchTargetTestbench, RejectsOutOfRangeFetch)
 
 TEST_F(FaultTriggerWriteTestbench, RejectsReadOnlyTriggerWrite)
 {
-    if (!dataMemoryAvailable())
-        GTEST_SKIP() << "Waiting for Michael's dmem.sv and shared data bus wiring";
-
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
     top->rst = 0;
     const uint32_t site = symbolPC("fault_site");
@@ -558,9 +555,6 @@ TEST_F(FaultTriggerWriteTestbench, RejectsReadOnlyTriggerWrite)
 
 TEST_F(FaultReservedReadTestbench, RejectsReservedAddress)
 {
-    if (!dataMemoryAvailable())
-        GTEST_SKIP() << "Waiting for Michael's dmem.sv and shared data bus wiring";
-
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
     top->rst = 0;
     const uint32_t site = symbolPC("fault_site");

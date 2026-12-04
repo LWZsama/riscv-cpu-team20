@@ -269,14 +269,14 @@ module top #(
     assign d_we = (mem_kind == cpu_types::MEM_STORE);
 
     // issue a data memory request only for a valid load or store
-/*    assign d_req = (mem_kind == cpu_types::MEM_LOAD ||
+    assign d_req = (mem_kind == cpu_types::MEM_LOAD ||
                     mem_kind == cpu_types::MEM_STORE) &&
                     !rst &&
                     !fault &&
                     !fetch_err &&
                     !illegal &&
                     !branch_fault &&
-                    !lsu_misaligned;    */
+                    !lsu_misaligned;
 
     // decode the data memory address
     assign trigger_sel = (d_addr == 32'h00000000);
