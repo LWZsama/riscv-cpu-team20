@@ -55,7 +55,10 @@ module mem_stage (
         .misaligned_o    (lsu_misaligned),
         .read_word_i     (d_rdata_i),
         .unsigned_load_i (mem_unsigned_load_i),
-        .load_value_o    (lsu_load_value)
+        .load_value_o    (lsu_load_value),
+        .store_value_i   (mem_store_value_i),
+        .wdata_o         (d_wdata_o),
+        .wstrb_o         (d_wstrb_o)
     );
 
     always_ff @(posedge clk_i) begin
@@ -75,4 +78,5 @@ module mem_stage (
 
     assign d_req_o = mem_valid_i && !rst_i && !mem_kill_i && (mem_fault_code_i == '0) && !lsu_misaligned && ((mem_kind_i == cpu_types::MEM_LOAD) || (mem_kind_i == cpu_types::MEM_STORE));
     assign mem_wait_o = d_req_o && !d_done_i;
+    assign d_we_o = (mem_kind_i == cpu_types::MEM_STORE);
 endmodule

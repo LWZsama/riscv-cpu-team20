@@ -98,6 +98,23 @@ TEST_F(MemStageTestbench, WaitsForLoadCompletion)
     EXPECT_EQ(top->wb_valid_o, 0u);
 }
 
+TEST_F(MemStageTestbench, IssuesByteStore)
+{
+    top->rst_i = 1;
+    clockCycle();
+    top->rst_i = 0;
+    top->mem_valid_i = 1;
+    top->mem_kind_i = 2;
+    top->mem_size_i = 0;
+    top->mem_eff_addr_i = 0x10001u;
+    top->mem_store_value_i = 0x5Au;
+    top->eval();
+    EXPECT_EQ(top->d_req_o, 1);
+    EXPECT_EQ(top->d_we_o, 1);
+    EXPECT_EQ(top->d_addr_o, 0x10000u);
+    EXPECT_EQ(top->d_wstrb_o, 0x2u);
+    EXPECT_EQ(top->d_wdata_o, 0x00005A00u);
+}
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
