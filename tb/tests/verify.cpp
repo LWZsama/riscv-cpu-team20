@@ -503,8 +503,11 @@ TEST_F(OfficialLbuSbTestbench, ByteStoresAndLoads)
             EXPECT_EQ(busWriteData(), expectedData[writes]);
             ++writes;
         }
-        if (busReadValid())
+        if (busReadValid()){
+            ASSERT_FALSE(busWriteValid());
+            ASSERT_EQ(writes, 2u);
             ++reads;
+        }
     }
 
     EXPECT_EQ(writes, 2u);
@@ -743,6 +746,7 @@ TEST_F(Rv32iAluTestbench, StoresAluResults)
     top->rst = 0;
 
     const auto auipcPC = symbolPC("auipc_probe");
+    const auto donePC = symbolPC("done");
     const std::array<uint32_t, 21> expected{
         0x80000026u, 0x7FFFFFE4u, 0x00000001u, 0x80000025u,
         0x80000024u, 0x0000000Au, 0x40000002u, 0xC0000002u,
@@ -752,6 +756,7 @@ TEST_F(Rv32iAluTestbench, StoresAluResults)
         auipcPC - 0x2000u};
     std::size_t storeIndex = 0;
     bool sawDependentWrite = false;
+    bool reachedDone = false;
 
     for (int cycle = 0; cycle < 1000; ++cycle)
     {
@@ -765,17 +770,20 @@ TEST_F(Rv32iAluTestbench, StoresAluResults)
         }
         if (busWriteValid())
         {
+            ASSERT_LT(storeIndex, expected.size());
             EXPECT_EQ(busWriteAddr(), 0x1100u + 4u * storeIndex);
             EXPECT_EQ(busWriteStrb(), 0xFu);
             EXPECT_EQ(busWriteData(), expected[storeIndex]);
             ++storeIndex;
-            if (storeIndex == expected.size())
-            {
-                break;
-            }
+        }
+
+        if (retireValid() && retirePC() == donePC){
+            reachedDone = true;
+            break;
         }
     }
 
+    EXPECT_TRUE(reachedDone);
     EXPECT_EQ(storeIndex, expected.size()) << "ALU program did not store all 21 results";
     EXPECT_TRUE(sawDependentWrite);
 }
@@ -792,10 +800,12 @@ TEST_F(Rv32iFlowTestbench, ChecksBranchResults)
     const auto jalPC = symbolPC("jal_probe");
     const auto jalrPC = symbolPC("jalr_probe");
     const auto targetPC = symbolPC("jalr_target");
+    const auto donePC = symbolPC("done");
 
     bool sawJal = false;
     bool sawJalr = false;
     bool reachedTarget = false;
+    bool reachedDone = false;
 
     for (int cycle = 0; cycle < 1000; ++cycle)
     {
@@ -814,6 +824,11 @@ TEST_F(Rv32iFlowTestbench, ChecksBranchResults)
         if (retireValid())
         {
             const auto pc = retirePC();
+
+            if (sawJalr && !reachedTarget){
+                ASSERT_EQ(pc, targetPC);
+            }
+
             EXPECT_NE(pc, wrongPathPC) << "Wrong-path store retired";
 
             if (pc == jalPC)
@@ -831,10 +846,13 @@ TEST_F(Rv32iFlowTestbench, ChecksBranchResults)
                 EXPECT_EQ(retireValue(), jalrPC + 4u);
                 sawJalr = true;
             }
-            else if (pc == targetPC)
-            {
+            
+            else if (pc == targetPC){
                 EXPECT_TRUE(sawJalr);
                 reachedTarget = true;
+            }
+            else if (pc == donePC){
+                reachedDone = true;
                 break;
             }
         }
@@ -844,6 +862,7 @@ TEST_F(Rv32iFlowTestbench, ChecksBranchResults)
     EXPECT_TRUE(sawJal) << "jal_probe did not retire";
     EXPECT_TRUE(sawJalr) << "jalr_probe did not retire";
     EXPECT_TRUE(reachedTarget) << "jalr_target did not retire";
+    EXPECT_TRUE(reachedDone) << "done did not retire";
 }
 
 TEST_F(Rv32iMemTestbench, ChecksMemoryOperations)
