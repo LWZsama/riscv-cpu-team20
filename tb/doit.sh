@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # This script runs the testbench
-# Usage: [VARIANT=single|single-rv32i] ./doit.sh [test.cpp ...] (default: single-rv32i)
+# Usage: [VARIANT=single|single-rv32i] [WAIT=N] ./doit.sh [test.cpp ...]
+# Defaults: single-rv32i, WAIT=0
 
 # this script was improved with AI assistance (OpenAI GPT-6.2 Sol)
 
@@ -35,6 +36,15 @@ case "${VARIANT:-single-rv32i}" in
         exit 1
         ;;
 esac
+
+# Limit the digit count before doing arithmetic, and interpret leading zeros as decimal
+wait_cycles=${WAIT-0}
+if [[ $wait_cycles =~ ^0*([0-9]{1,10})$ ]] && (( 10#${BASH_REMATCH[1]} <= 4294967295 )); then
+    wait_cycles=$((10#${BASH_REMATCH[1]}))
+else
+    printf 'Invalid WAIT: %s (expected a decimal integer from 0 to 4294967295)\n' "$wait_cycles" >&2
+    exit 1
+fi
 
 # Handle terminal arguments
 if [[ $# -eq 0 ]]; then
@@ -103,6 +113,8 @@ for file in "${files[@]}"; do
         rtl_params=()
         if [[ "$name" == top || "$name" == decode ]]; then
             rtl_params+=("-GFULL_RV32I=1'b${full_rv32i}")
+        elif [[ "$name" == dmem ]]; then
+            rtl_params+=("-GWAIT=${wait_cycles}")
         fi
         verilator -Wall --trace "${rtl_params[@]}" \
                   -cc "$RTL_FOLDER/$name.sv" \
@@ -111,7 +123,7 @@ for file in "${files[@]}"; do
                   --Mdir "$build_dir" \
                   --prefix Vdut \
                   -o Vdut \
-                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS} -DTB_FULL_RV32I=${full_rv32i}" \
+                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS} -DTB_FULL_RV32I=${full_rv32i} -DTB_WAIT=${wait_cycles}ULL" \
                   -LDFLAGS "${GTEST_LIBS:--lgtest -lgtest_main -lpthread}"
     ) >> "$build_log" 2>&1 || {
         echo "${RED}Verilator failed. Full log: $build_log${RESET}" >&2
