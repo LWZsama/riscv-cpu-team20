@@ -45,23 +45,26 @@ module mem_stage (
     output logic        wb_write_rd_o,
     output logic [31:0] wb_value_o
 );
-    logic lsu_misaligned;
-
+    logic        lsu_misaligned;
+    logic [31:0] lsu_load_value;
     lsu u_lsu (
-        .eff_addr_i   (mem_eff_addr_i),
-        .word_addr_o  (d_addr_o),
-        .mem_kind_i   (mem_kind_i),
-        .size_i       (mem_size_i),
-        .misaligned_o (lsu_misaligned)
+        .eff_addr_i      (mem_eff_addr_i),
+        .word_addr_o     (d_addr_o),
+        .mem_kind_i      (mem_kind_i),
+        .size_i          (mem_size_i),
+        .misaligned_o    (lsu_misaligned),
+        .read_word_i     (d_rdata_i),
+        .unsigned_load_i (mem_unsigned_load_i),
+        .load_value_o    (lsu_load_value)
     );
 
     always_ff @(posedge clk_i) begin
         if (rst_i) begin
             wb_valid_o <= 1'b0;
-        end else if (mem_valid_i && !mem_kill_i && mem_kind_i == cpu_types::MEM_NONE) begin
+        end else if (mem_valid_i && !mem_kill_i && ((mem_kind_i == cpu_types::MEM_NONE) || (d_req_o && d_done_i && !d_err_i))) begin
             wb_valid_o    <= 1'b1;
+            wb_value_o    <= (mem_kind_i == cpu_types::MEM_LOAD) ? lsu_load_value : mem_ex_result_i;
             wb_pc_o       <= mem_pc_i;
-            wb_value_o    <= mem_ex_result_i;
             wb_instr_o    <= mem_instr_i;
             wb_rd_o       <= mem_rd_i;
             wb_write_rd_o <= mem_write_rd_i;

@@ -42,6 +42,7 @@ protected:
 
 TEST_F(MemStageTestbench, PassesNonMemoryInstruction)
 {
+    // check ADDI reaches MEM/WB on rising edge without RAM request
     top->rst_i = 1;
     clockCycle();
     top->rst_i = 0;
@@ -67,6 +68,7 @@ TEST_F(MemStageTestbench, PassesNonMemoryInstruction)
 
 TEST_F(MemStageTestbench, WaitsForLoadCompletion)
 {
+    // check WB stays invalid while word load waits for RAM
     top->rst_i = 1;
     clockCycle();
     top->rst_i = 0;
@@ -80,6 +82,20 @@ TEST_F(MemStageTestbench, WaitsForLoadCompletion)
     EXPECT_EQ(top->mem_wait_o, 1);
     clockCycle();
     EXPECT_EQ(top->wb_valid_o, 0);
+
+    // return RAM response & check WB updates on next rising edge
+    top->d_rdata_i = 0x11223344u;
+    top->d_done_i = 1;
+    top->eval();
+    EXPECT_EQ(top->mem_wait_o, 0u);
+    EXPECT_EQ(top->wb_valid_o, 0u);
+    clockCycle();
+    EXPECT_EQ(top->wb_valid_o, 1u);
+    EXPECT_EQ(top->wb_value_o, 0x11223344u);
+    top->mem_valid_i = 0;
+    top->d_done_i = 0;
+    clockCycle();
+    EXPECT_EQ(top->wb_valid_o, 0u);
 }
 
 int main(int argc, char **argv)
