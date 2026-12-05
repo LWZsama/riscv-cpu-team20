@@ -113,17 +113,78 @@
                   ((looking-at "\\(?:input\\|output\\|inout\\|ref\\)\\_>") 'port)
                   (t 'variable))))))
 
-(defun sv-format-align-columns (markers)
-  "Align the tokens at MARKERS, changing only preceding horizontal space."
+(defun sv-format-align-columns (markers &optional to-tab-stop)
+  "Align tokens at MARKERS, using the next tab stop if TO-TAB-STOP is non-nil."
   (when markers
     (let ((column 0))
       (dolist (marker markers)
         (goto-char marker)
         (delete-horizontal-space)
         (setq column (max column (current-column))))
+      (setq column (if to-tab-stop (indent-next-tab-stop column) (1+ column)))
       (dolist (marker markers)
         (goto-char marker)
-        (indent-to (1+ column))))))
+        (indent-to column)))))
+
+(defconst sv-format-connection-re
+  (rx line-start (* blank) "." (any "A-Za-z_$") (* (any "A-Za-z0-9_$")) (* blank) "("))
+
+(defun sv-format-next-connection (end parent)
+  "Find the next sibling opening parenthesis after a connection ending at END."
+  (save-excursion
+    (goto-char end)
+    (forward-line 1)
+    (let (lint-end)
+      (while (and (not (eobp)) (setq lint-end (sv-format-lint-toggle-end)))
+        (goto-char lint-end)))
+    (when (and (not (eobp)) (equal parent (nth 1 (syntax-ppss)))
+               (not (verilog-in-comment-or-string-p))
+               (not (verilog-in-directive-p))
+               (looking-at sv-format-connection-re))
+      (1- (match-end 0)))))
+
+(defun sv-format-indent-connection-body (open end)
+  "Align direct continuations with OPEN and indent nested expressions normally."
+  (goto-char open)
+  (let ((column (current-column)))
+    (forward-line 1)
+    (while (< (point) end)
+      (back-to-indentation)
+      (unless (or (looking-at-p (rx (optional "\r") line-end))
+                  (sv-format-opaque-line-p) (verilog-in-directive-p))
+        (if (and (equal (nth 1 (syntax-ppss)) (marker-position open))
+                 (not (eq (char-after) ?\))))
+            (indent-line-to column)
+          (sv-format-indent-line)))
+      (forward-line 1))))
+
+(defun sv-format-align-named-connections ()
+  "Align sibling connections, then indent wrapped arguments at their final columns."
+  (save-excursion
+    (goto-char (point-min))
+    (let ((pending (make-hash-table :test 'eql))
+          (parse-sexp-ignore-comments t)
+          groups wrapped)
+      (while (re-search-forward sv-format-connection-re nil t)
+        (unless (or (verilog-in-comment-or-string-p) (verilog-in-directive-p))
+          ;; Key each unfinished group by its next sibling, skipping its argument.
+          (let* ((open (1- (point)))
+                 (line-end (line-end-position))
+                 (parent (nth 1 (save-excursion (syntax-ppss open))))
+                 (marker (copy-marker open t))
+                 (group (cons marker (gethash open pending)))
+                 (end (condition-case nil (scan-sexps open 1) (scan-error nil)))
+                 (next (and end (sv-format-next-connection end parent))))
+            (if next (puthash next group pending) (push group groups))
+            (when (and end (> end line-end)
+                       (save-excursion
+                         (verilog-forward-syntactic-ws)
+                         (< (point) line-end)))
+              (push (cons marker (copy-marker end)) wrapped)))))
+      (dolist (group groups)
+        (sv-format-align-columns group indent-tabs-mode))
+      (dolist (bounds (nreverse wrapped))
+        (sv-format-indent-connection-body (car bounds) (cdr bounds))))))
 
 (defun sv-format-public-flat-rd-markers (start end)
   "Find the first inline public_flat_rd metacomment on each declaration in a group."
@@ -320,25 +381,7 @@
                 (goto-char end)
                 (set-marker end nil)))))))
 
-    ;; Align adjacent named port/parameter connections using Emacs's align API.
-    (save-excursion
-      (goto-char (point-min))
-      (let ((connection "^[[:blank:]]*\\.[A-Za-z_$][A-Za-z0-9_$]*\\([[:blank:]]*\\)("))
-        (while (re-search-forward connection nil t)
-          (unless (or (verilog-in-comment-or-string-p)
-                      (verilog-in-directive-p))
-            (beginning-of-line)
-            (let ((start (point)))
-              (forward-line 1)
-              (sv-format-forward-alignment-group
-               (lambda ()
-                 (and (looking-at connection)
-                      (not (verilog-in-comment-or-string-p))
-                      (not (verilog-in-directive-p)))))
-              (let ((end (copy-marker (point))))
-                (align-regexp start end connection 1 1 nil)
-                (goto-char end)
-                (set-marker end nil)))))))
+    (sv-format-align-named-connections)
     (sv-format-align-assignments)
     ;; Port formatting can move signal names, so align their annotations last.
     (dolist (markers public-flat-rd-groups)
