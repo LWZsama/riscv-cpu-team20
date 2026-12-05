@@ -123,9 +123,29 @@ protected:
     }
 };
 
+class LoadX0Testbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/load_x0.S";
+    }
+};
+
+class JalrSameRegTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/jalr_same_reg.S";
+    }
+};
+
 bool dataMemoryAvailable()
 {
-    const auto rtl_dir = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path() / "rtl";
+    const auto rtl_dir = std::filesystem::path(__FILE__).
+        parent_path().parent_path().parent_path() / "rtl";
+
     return std::filesystem::is_regular_file(rtl_dir / "dmem.sv");
 }
 
@@ -483,8 +503,11 @@ TEST_F(OfficialLbuSbTestbench, ByteStoresAndLoads)
             EXPECT_EQ(busWriteData(), expectedData[writes]);
             ++writes;
         }
-        if (busReadValid())
+        if (busReadValid()){
+            ASSERT_FALSE(busWriteValid());
+            ASSERT_EQ(writes, 2u);
             ++reads;
+        }
     }
 
     EXPECT_EQ(writes, 2u);
@@ -635,6 +658,78 @@ TEST_F(FaultReservedReadTestbench, RejectsReservedAddress)
     }
 }
 
+TEST_F(LoadX0Testbench, PreservesLoadSideEffects)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const uint32_t good = symbolPC("good");
+    const uint32_t bad = symbolPC("bad");
+
+    bool good_retired = false;
+
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+
+        if (retireValid()){
+            ASSERT_FALSE(good_retired);
+            EXPECT_EQ(retirePC(), good);
+            EXPECT_FALSE(retireWrite());
+            good_retired = true;
+        }
+    }
+
+    EXPECT_TRUE(good_retired);
+    ASSERT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 5u);
+    EXPECT_EQ(faultPC(), bad);
+    EXPECT_FALSE(retireValid());
+    EXPECT_EQ(top->a0, 0u);
+}
+
+TEST_F(JalrSameRegTestbench, UsesOldSourceRegister)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const uint32_t start = symbolPC("_start");
+    const uint32_t target = symbolPC("target");
+    const uint32_t jump_site = symbolPC("jump_site");
+
+    const uint32_t expected_pc[] = {
+        start, jump_site, target
+    };
+
+    const uint32_t expected_rd[] = {
+        1u, 1u, 10u
+    };
+
+    const uint32_t expected_value[] = {
+        target, jump_site + 4u, jump_site + 4u
+    };
+
+    unsigned retired = 0;
+
+    for (int i = 0; i < CYCLES && retired < 3; i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        ASSERT_FALSE(fault());
+
+        if (retireValid()){
+            EXPECT_EQ(retirePC(), expected_pc[retired]);
+            EXPECT_TRUE(retireWrite());
+            EXPECT_EQ(retireRD(), expected_rd[retired]);
+            EXPECT_EQ(retireValue(), expected_value[retired]);
+
+            retired++;
+        }
+    }
+
+    ASSERT_EQ(retired, 3u);
+    EXPECT_EQ(top->a0, jump_site + 4u);
+}
+
+
+
 // Note this is how we are going to test your CPU. Do not worry about this for
 // now, as it requires a lot more instructions to function
 // TEST_F(CpuTestbench, Return5Test)
@@ -651,6 +746,7 @@ TEST_F(Rv32iAluTestbench, StoresAluResults)
     top->rst = 0;
 
     const auto auipcPC = symbolPC("auipc_probe");
+    const auto donePC = symbolPC("done");
     const std::array<uint32_t, 21> expected{
         0x80000026u, 0x7FFFFFE4u, 0x00000001u, 0x80000025u,
         0x80000024u, 0x0000000Au, 0x40000002u, 0xC0000002u,
@@ -660,6 +756,7 @@ TEST_F(Rv32iAluTestbench, StoresAluResults)
         auipcPC - 0x2000u};
     std::size_t storeIndex = 0;
     bool sawDependentWrite = false;
+    bool reachedDone = false;
 
     for (int cycle = 0; cycle < 1000; ++cycle)
     {
@@ -673,17 +770,20 @@ TEST_F(Rv32iAluTestbench, StoresAluResults)
         }
         if (busWriteValid())
         {
+            ASSERT_LT(storeIndex, expected.size());
             EXPECT_EQ(busWriteAddr(), 0x1100u + 4u * storeIndex);
             EXPECT_EQ(busWriteStrb(), 0xFu);
             EXPECT_EQ(busWriteData(), expected[storeIndex]);
             ++storeIndex;
-            if (storeIndex == expected.size())
-            {
-                break;
-            }
+        }
+
+        if (retireValid() && retirePC() == donePC){
+            reachedDone = true;
+            break;
         }
     }
 
+    EXPECT_TRUE(reachedDone);
     EXPECT_EQ(storeIndex, expected.size()) << "ALU program did not store all 21 results";
     EXPECT_TRUE(sawDependentWrite);
 }
@@ -700,10 +800,12 @@ TEST_F(Rv32iFlowTestbench, ChecksBranchResults)
     const auto jalPC = symbolPC("jal_probe");
     const auto jalrPC = symbolPC("jalr_probe");
     const auto targetPC = symbolPC("jalr_target");
+    const auto donePC = symbolPC("done");
 
     bool sawJal = false;
     bool sawJalr = false;
     bool reachedTarget = false;
+    bool reachedDone = false;
 
     for (int cycle = 0; cycle < 1000; ++cycle)
     {
@@ -722,6 +824,11 @@ TEST_F(Rv32iFlowTestbench, ChecksBranchResults)
         if (retireValid())
         {
             const auto pc = retirePC();
+
+            if (sawJalr && !reachedTarget){
+                ASSERT_EQ(pc, targetPC);
+            }
+
             EXPECT_NE(pc, wrongPathPC) << "Wrong-path store retired";
 
             if (pc == jalPC)
@@ -739,10 +846,13 @@ TEST_F(Rv32iFlowTestbench, ChecksBranchResults)
                 EXPECT_EQ(retireValue(), jalrPC + 4u);
                 sawJalr = true;
             }
-            else if (pc == targetPC)
-            {
+            
+            else if (pc == targetPC){
                 EXPECT_TRUE(sawJalr);
                 reachedTarget = true;
+            }
+            else if (pc == donePC){
+                reachedDone = true;
                 break;
             }
         }
@@ -752,6 +862,7 @@ TEST_F(Rv32iFlowTestbench, ChecksBranchResults)
     EXPECT_TRUE(sawJal) << "jal_probe did not retire";
     EXPECT_TRUE(sawJalr) << "jalr_probe did not retire";
     EXPECT_TRUE(reachedTarget) << "jalr_target did not retire";
+    EXPECT_TRUE(reachedDone) << "done did not retire";
 }
 
 TEST_F(Rv32iMemTestbench, ChecksMemoryOperations)

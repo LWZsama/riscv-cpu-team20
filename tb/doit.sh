@@ -20,6 +20,7 @@ GTEST_LIBS=${GTEST_LIBS:-$(pkg-config --libs gtest 2>/dev/null)}
 # Variables
 passes=0
 fails=0
+total_tests=0
 
 # select the instruction set variant
 case "${VARIANT:-single-rv32i}" in
@@ -128,16 +129,35 @@ for file in "${files[@]}"; do
     }
 
     # The simulation writes its fixtures and waveforms in this run directory.
-    if (cd "$run_dir" && "$build_dir/Vdut"); then
+    test_log="$build_dir/test.log"
+    (cd "$run_dir" && "$build_dir/Vdut" --gtest_color=yes) 2>&1 | tee "$test_log"
+    simulation_status=${PIPESTATUS[0]}
+
+    if (( simulation_status == 0 )); then
         ((passes++))
     else
         ((fails++))
     fi
+
+    # Count individual passed Google Test cases.
+    test_count=$(awk '
+        {
+            gsub(/\033\[[0-9;]*m/, "")
+        }
+        /^\[  PASSED  \] [0-9]+ tests?\./ {
+            n += $4
+        }
+        END {
+            print n+0
+        }
+    ' "$test_log")
+    ((total_tests += test_count))
 done
 
 # Exit as a pass or fail (for CI purposes)
 if (( fails == 0 )); then
-    printf '\n%sSuccess! All %d test suite(s) passed!%s\n' "$GREEN" "$passes" "$RESET"
+    printf '\n%sSuccess! All %d tests from %d test suite(s) passed!%s\n' \
+        "$GREEN" "$total_tests" "$passes" "$RESET"
 else
     printf '\n%sFailure! Only %d test suite(s) passed out of %d.%s\n' \
         "$RED" "$passes" "$((passes + fails))" "$RESET"
