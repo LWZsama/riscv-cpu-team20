@@ -238,29 +238,24 @@ TEST_F(CpuTestbench, BaseProgramTest)
                 sawFallthrough = true;
             }
 
+            // first retired instruction: addi t1, zero, 255
+            if (retireCount == 0){
+                EXPECT_EQ(retirePC(), 0xBFC00000u);
+                EXPECT_EQ(retireInstr(), 0x0FF00313u);
+                EXPECT_TRUE(retireWrite());
+                EXPECT_EQ(retireRD(), 6u);
+                EXPECT_EQ(retireValue(), 255u);
+            }
+
+            // first BNE: no register writeback
+            if (retireCount == 5){
+                EXPECT_FALSE(retireWrite());
+                EXPECT_EQ(retireRD(), 0u);
+                EXPECT_EQ(retireValue(), 0u);
+            }
+
             previousPCOffset = currentPCOffset;
             retireCount++;
-        }
-
-        if (i == 0)
-        {
-            // first instruction: addi t1, zero, 255
-            EXPECT_EQ(retireValid(), true);
-            EXPECT_EQ(retirePC(), 0xBFC00000u);
-            EXPECT_EQ(retireInstr(), 0x0FF00313u);
-
-            EXPECT_EQ(retireWrite(), true);
-            EXPECT_EQ(retireRD(), 6);
-            EXPECT_EQ(retireValue(), 255);
-        }
-
-        if (i == 5)
-        {
-            // first BNE: no register writeback
-            EXPECT_EQ(retireValid(), true);
-            EXPECT_EQ(retireWrite(), false);
-            EXPECT_EQ(retireRD(), 0);
-            EXPECT_EQ(retireValue(), 0);
         }
 
         uint32_t current = top->a0;
@@ -303,32 +298,43 @@ TEST_F(IllegalInstrTestbench, IllegalInstruction)
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
     top->rst = 0;
 
-    // 1. execute ADDI: a0 = 1
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(top->a0, 1);
-    EXPECT_EQ(retireValid(), true);
+    const auto startPC = symbolPC("_start");
+    bool sawStart = false;
 
-    // 2. execute the illegal instruction
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(fault(), true);
-    EXPECT_EQ(faultCode(), 3);
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+
+        if (retireValid()){
+            ASSERT_FALSE(sawStart);
+            EXPECT_EQ(retirePC(), startPC);
+            EXPECT_EQ(top->a0, 1u);
+            sawStart = true;
+        }
+    }
+    
+    ASSERT_TRUE(fault());
+    EXPECT_TRUE(sawStart);
+    EXPECT_EQ(faultCode(), 3u);
     EXPECT_EQ(faultPC(), 0xBFC00004u);
-    EXPECT_EQ(retireValid(), false);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
+    EXPECT_EQ(top->a0, 1u);
 
-    // 3. try to execute the following instruction (should not be executed)
+    // cheack that the CPU is still halted
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(top->a0, 1);
+    EXPECT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 3u);
     EXPECT_EQ(faultPC(), 0xBFC00004u);
-    EXPECT_EQ(retireValid(), false);
-    EXPECT_EQ(fault(), true);
-    EXPECT_EQ(faultCode(), 3);
+    EXPECT_EQ(top->a0, 1u);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
 
-    // 4. reset CPU again
+    // verify that reset clears the fault
     top->rst = 1;
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
-    EXPECT_EQ(fault(), false);
-    EXPECT_EQ(faultCode(), 0);
-    EXPECT_EQ(faultPC(), 0);
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    EXPECT_FALSE(fault());
+    EXPECT_EQ(faultCode(), 0u);
+    EXPECT_EQ(faultPC(), 0u);
 }
 
 TEST_F(MisalignedBranchTestbench, MisalignedBranch)
@@ -336,27 +342,36 @@ TEST_F(MisalignedBranchTestbench, MisalignedBranch)
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
     top->rst = 0;
 
-    // 1. addi x1, x0, 1
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(fault(), false);
-    EXPECT_EQ(retireValid(), true);
+    const auto startPC = symbolPC("_start");
+    bool sawStart = false;
 
-    // 2. misaligned BNE
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(fault(), true);
-    EXPECT_EQ(faultCode(), 2);
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+
+        if (retireValid()){
+            ASSERT_FALSE(sawStart);
+            EXPECT_EQ(retirePC(), startPC);
+            sawStart = true;
+        }
+    }
+
+    ASSERT_TRUE(fault());
+    EXPECT_TRUE(sawStart);
+    EXPECT_EQ(faultCode(), 2u);
     EXPECT_EQ(faultPC(), 0xBFC00004u);
-    EXPECT_EQ(retireValid(), false);
-    EXPECT_EQ(retireWrite(), false);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
     EXPECT_EQ(retireValue(), 0u);
+    EXPECT_EQ(top->a0, 0u);
 
-    // 3. fault must remain
+    // check that the CPU is still halted
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(top->a0, 0);
-    EXPECT_EQ(fault(), true);
-    EXPECT_EQ(faultCode(), 2);
+    EXPECT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 2u);
     EXPECT_EQ(faultPC(), 0xBFC00004u);
-    EXPECT_EQ(retireValid(), false);
+    EXPECT_EQ(top->a0, 0u);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
 }
 
 TEST_F(FetchOutOfRangeTestbench, FetchOutOfRange)
@@ -364,42 +379,55 @@ TEST_F(FetchOutOfRangeTestbench, FetchOutOfRange)
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
     top->rst = 0;
 
-    // 1. execute ADDI
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(top->a0, 1);
-    EXPECT_EQ(retireValid(), true);
-    EXPECT_EQ(retireWrite(), true);
-    EXPECT_EQ(fault(), false);
-    EXPECT_EQ(faultCode(), 0);
-    EXPECT_EQ(faultPC(), 0);
+    const auto startPC = symbolPC("_start");
+    const uint32_t expectedPCs[] = {startPC, startPC + 4u};
+    
+    unsigned retired = 0;
 
-    // 2. execute BNE
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(top->a0, 1);
-    EXPECT_EQ(retireValid(), true);
-    EXPECT_EQ(retirePC(), 0xBFC00004u);
-    EXPECT_EQ(retireWrite(), false);
-    EXPECT_EQ(fault(), false);
-    EXPECT_EQ(faultCode(), 0);
-    EXPECT_EQ(faultPC(), 0);
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
 
-    // 3. fetch an out-of-range instruction
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(top->a0, 1);
-    EXPECT_EQ(retireValid(), false);
-    EXPECT_EQ(retireWrite(), false);
-    EXPECT_EQ(fault(), true);
-    EXPECT_EQ(faultCode(), 1);
+        if (retireValid()){
+            ASSERT_LT(retired, 2u);
+            EXPECT_EQ(retirePC(), expectedPCs[retired]);
+            EXPECT_FALSE(fault());
+            EXPECT_EQ(faultCode(), 0u);
+            EXPECT_EQ(faultPC(), 0u);
+            EXPECT_EQ(top->a0, 1u);
+
+            if (retired == 0){
+                // ADDI writeback
+                EXPECT_TRUE(retireWrite());
+                EXPECT_EQ(retireRD(), 10u);
+                EXPECT_EQ(retireValue(), 1u);
+            }
+            else{
+                // BNE has no register writeback
+                EXPECT_FALSE(retireWrite());
+                EXPECT_EQ(retireRD(), 0u);
+                EXPECT_EQ(retireValue(), 0u);
+            }
+
+            retired++;
+        }
+    }
+
+    ASSERT_TRUE(fault());
+    EXPECT_EQ(retired, 2u);
+    EXPECT_EQ(faultCode(), 1u);
     EXPECT_EQ(faultPC(), 0xBFC01000u);
+    EXPECT_EQ(top->a0, 1u);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
 
-    // 4. verify that the fault remains active
+    // cheack that the CPU is still halted
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_EQ(top->a0, 1);
-    EXPECT_EQ(retireValid(), false);
-    EXPECT_EQ(retireWrite(), false);
-    EXPECT_EQ(fault(), true);
-    EXPECT_EQ(faultCode(), 1);
+    EXPECT_TRUE(fault());
+    EXPECT_EQ(faultCode(), 1u);
     EXPECT_EQ(faultPC(), 0xBFC01000u);
+    EXPECT_EQ(top->a0, 1u);
+    EXPECT_FALSE(retireValid());
+    EXPECT_FALSE(retireWrite());
 }
 
 
@@ -414,27 +442,33 @@ TEST_F(SingleControlTestbench, LinkWritesAndReturn)
         0xBFC00014u, 0xBFC00020u, 0xBFC00024u, 0xBFC00018u
     };
 
-    for (unsigned i = 0; i < 8; ++i)
-    {
+    unsigned retired = 0;
+
+    for (int cycle = 0; cycle < CYCLES && retired < 8; cycle++){
         ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
         ASSERT_FALSE(fault());
-        ASSERT_TRUE(retireValid());
-        EXPECT_EQ(retirePC(), expectedPCs[i]);
 
-        if (i == 4)
-        {
-            EXPECT_TRUE(retireWrite());
-            EXPECT_EQ(retireRD(), 1u);
-            EXPECT_EQ(retireValue(), 0xBFC00018u);
-        }
-        if (i == 6)
-        {
-            EXPECT_TRUE(retireWrite());
-            EXPECT_EQ(retireRD(), 5u);
-            EXPECT_EQ(retireValue(), 0xBFC00028u);
+        if (retireValid()){
+            EXPECT_EQ(retirePC(), expectedPCs[retired]);
+
+            // JAL link writeback
+            if (retired == 4){
+                EXPECT_TRUE(retireWrite());
+                EXPECT_EQ(retireRD(), 1u);
+                EXPECT_EQ(retireValue(), 0xBFC00018u);
+            }
+
+            // JALR link writeback
+            if (retired == 6){
+                EXPECT_TRUE(retireWrite());
+                EXPECT_EQ(retireRD(), 5u);
+                EXPECT_EQ(retireValue(), 0xBFC00028u);
+            }
+            retired++;
         }
     }
 
+    ASSERT_EQ(retired, 8u);
     EXPECT_EQ(top->a0, 11u);
     EXPECT_FALSE(retireWrite());
     EXPECT_EQ(retireRD(), 0u);
@@ -521,8 +555,13 @@ TEST_F(FaultIllegalWordTestbench, LatchesIllegalFault)
     top->rst = 0;
     const uint32_t site = symbolPC("fault_site");
 
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_TRUE(fault());
+    // wait for the illegal instruction to reach the fault recording stage
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        EXPECT_FALSE(retireValid());
+    }
+
+    ASSERT_TRUE(fault());
     EXPECT_EQ(faultCode(), 3u);
     EXPECT_EQ(faultPC(), site);
     EXPECT_FALSE(retireValid());
@@ -547,8 +586,13 @@ TEST_F(FaultJalTargetTestbench, RejectsMisalignedJump)
     top->rst = 0;
     const uint32_t site = symbolPC("fault_site");
 
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_TRUE(fault());
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        EXPECT_FALSE(retireValid());
+        EXPECT_FALSE(retireWrite());
+    }
+
+    ASSERT_TRUE(fault());
     EXPECT_EQ(faultCode(), 2u);
     EXPECT_EQ(faultPC(), site);
     EXPECT_FALSE(retireValid());
@@ -572,16 +616,25 @@ TEST_F(FaultFetchTargetTestbench, RejectsOutOfRangeFetch)
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
     top->rst = 0;
 
-    for (int i = 0; i < 2; ++i)
-    {
-        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-        ASSERT_FALSE(fault());
-        ASSERT_TRUE(retireValid());
-    }
-    EXPECT_EQ(retirePC(), symbolPC("jump_site"));
+    const auto startPC = symbolPC("_start");
+    const auto jumpPC = symbolPC("jump_site");
 
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    EXPECT_TRUE(fault());
+    const uint32_t expectedPCs[] = {startPC, jumpPC};
+
+    unsigned retired = 0;
+
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+
+        if (retireValid()){
+            ASSERT_LT(retired, 2u);
+            EXPECT_EQ(retirePC(), expectedPCs[retired]);
+            retired++;
+        }
+    }
+
+    ASSERT_TRUE(fault());
+    EXPECT_EQ(retired, 2u);
     EXPECT_EQ(faultCode(), 1u);
     EXPECT_EQ(faultPC(), 0xBFC01000u);
     EXPECT_FALSE(retireValid());
@@ -604,17 +657,30 @@ TEST_F(FaultTriggerWriteTestbench, RejectsReadOnlyTriggerWrite)
 {
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
     top->rst = 0;
-    const uint32_t site = symbolPC("fault_site");
 
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
-    ASSERT_TRUE(retireValid());
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    const auto startPC = symbolPC("_start");
+    const uint32_t site = symbolPC("fault_site");
+    
+    bool sawStart = false;
+
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+
+        EXPECT_FALSE(busWriteValid());
+
+        if (retireValid()){
+            ASSERT_FALSE(sawStart);
+            EXPECT_EQ(retirePC(), startPC);
+            sawStart = true;
+        }
+    }
+
     EXPECT_TRUE(fault());
+    EXPECT_TRUE(sawStart);
     EXPECT_EQ(faultCode(), 5u);
     EXPECT_EQ(faultPC(), site);
     EXPECT_FALSE(retireValid());
     EXPECT_FALSE(retireWrite());
-    EXPECT_FALSE(busWriteValid());
 
     for (int i = 0; i < 4; ++i)
     {
@@ -635,14 +701,18 @@ TEST_F(FaultReservedReadTestbench, RejectsReservedAddress)
     top->rst = 0;
     const uint32_t site = symbolPC("fault_site");
 
-    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+    for (int i = 0; i < CYCLES && !fault(); i++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+
+        EXPECT_FALSE(retireValid());
+        EXPECT_FALSE(retireWrite());
+        EXPECT_FALSE(busReadValid());
+        EXPECT_FALSE(busWriteValid());
+    }
+
     EXPECT_TRUE(fault());
     EXPECT_EQ(faultCode(), 5u);
     EXPECT_EQ(faultPC(), site);
-    EXPECT_FALSE(retireValid());
-    EXPECT_FALSE(retireWrite());
-    EXPECT_FALSE(busReadValid());
-    EXPECT_FALSE(busWriteValid());
     EXPECT_EQ(top->a0, 0u);
 
     for (int i = 0; i < 4; ++i)

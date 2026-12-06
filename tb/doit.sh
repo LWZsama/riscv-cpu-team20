@@ -113,6 +113,9 @@ for file in "${files[@]}"; do
         rtl_params=()
         if [[ "$name" == top || "$name" == decode ]]; then
             rtl_params+=("-GFULL_RV32I=1'b${full_rv32i}")
+        fi
+        if [[ "$name" == top ]]; then
+            rtl_params+=("-GRAM_WAIT=${wait_cycles}")
         elif [[ "$name" == dmem ]]; then
             rtl_params+=("-GWAIT=${wait_cycles}")
         fi

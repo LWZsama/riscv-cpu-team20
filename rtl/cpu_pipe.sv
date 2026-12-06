@@ -83,6 +83,20 @@ module cpu_pipe #(
     logic [31:0] pc_next;
     logic        halted;
 
+    // EX/MEM signals
+    logic        mem_valid;
+    logic [31:0] mem_pc;
+    logic [31:0] mem_instr;
+    logic [2:0]  mem_fault_code;
+    logic [4:0]  mem_rd;
+    logic        mem_write_rd;
+    logic [31:0] mem_ex_result;
+    logic [1:0]  mem_kind;
+    logic [1:0]  mem_size;
+    logic        mem_unsigned_load;
+    logic [31:0] mem_eff_addr;
+    logic [31:0] mem_store_value;
+
 
     // IF/ID register
     typedef struct packed {
@@ -159,6 +173,52 @@ module cpu_pipe #(
         .rd1_o       (id_rs1_value),
         .rd2_o       (id_rs2_value),
         .a0_o        (a0_o)
+    );
+
+    mem_stage my_mem_stage (
+        // clock & pipeline control
+        .clk_i      (clk_i),
+        .rst_i      (rst_i),
+        .mem_kill_i (mem_kill),
+
+        // EX/MEM
+        .mem_valid_i         (mem_valid),
+        .mem_pc_i            (mem_pc),
+        .mem_instr_i         (mem_instr),
+        .mem_fault_code_i    (mem_fault_code),
+        .mem_rd_i            (mem_rd),
+        .mem_write_rd_i      (mem_write_rd),
+        .mem_ex_result_i     (mem_ex_result),
+        .mem_kind_i          (mem_kind),
+        .mem_size_i          (mem_size),
+        .mem_unsigned_load_i (mem_unsigned_load),
+        .mem_eff_addr_i      (mem_eff_addr),
+        .mem_store_value_i   (mem_store_value),
+
+        // data memory request
+        .d_req_o   (d_req_o),
+        .d_we_o    (d_we_o),
+        .d_addr_o  (d_addr_o),
+        .d_wdata_o (d_wdata_o),
+        .d_wstrb_o (d_wstrb_o),
+
+        // data memory response
+        .d_done_i  (d_done_i),
+        .d_err_i   (d_err_i),
+        .d_rdata_i (d_rdata_i),
+
+        // pipeline control
+        .mem_wait_o             (mem_wait),
+        .mem_final_fault_code_o (mem_final_fault_code),
+
+        // registered MEM/WB
+        .wb_valid_o      (wb_valid),
+        .wb_pc_o         (wb_pc),
+        .wb_instr_o      (wb_instr),
+        .wb_fault_code_o (wb_fault_code),
+        .wb_rd_o         (wb_rd),
+        .wb_write_rd_o   (wb_write_rd),
+        .wb_value_o      (wb_value)
     );
 
 
