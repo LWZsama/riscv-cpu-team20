@@ -78,7 +78,7 @@ batch_dir=$(mktemp -d "$build_root/run.XXXXXX") || exit 1
 test_number=0
 for file in "${files[@]}"; do
     case "${file##*/}" in
-        verify.cpp|f1_tb.cpp|pdf_tb.cpp) name="top" ;;
+        verify.cpp|f1_tb.cpp|pdf_tb.cpp|pipe_tb.cpp) name="top" ;;
         *) name=$(basename "$file" _tb.cpp | cut -f1 -d\-) ;;
     esac
 
@@ -113,6 +113,9 @@ for file in "${files[@]}"; do
         rtl_params=()
         if [[ "$name" == top || "$name" == decode ]]; then
             rtl_params+=("-GFULL_RV32I=1'b${full_rv32i}")
+        fi
+        if [[ "$name" == top ]]; then
+            rtl_params+=("-GRAM_WAIT=${wait_cycles}")
         elif [[ "$name" == dmem ]]; then
             rtl_params+=("-GWAIT=${wait_cycles}")
         fi

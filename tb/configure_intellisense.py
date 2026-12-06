@@ -35,7 +35,7 @@ def main():
     for source in sorted((root / "tb/tests").glob("*.cpp")):
         module = source.stem[:-3] if source.stem.endswith("_tb") else source.stem
 
-        if source.name in {"verify.cpp", "f1_tb.cpp", "pdf_tb.cpp"}:
+        if source.name in {"verify.cpp", "f1_tb.cpp", "pdf_tb.cpp", "pipe_tb.cpp"}:
             module = "top"
         else:
             module = module.split("-")[0]
@@ -48,7 +48,8 @@ def main():
                 "verilator", "-Wall", "-Wno-fatal", "--trace", "--cc",
                 str(root / "rtl" / f"{module}.sv"), "--exe", str(source),
                 "-y", str(root / "rtl"), "--prefix", "Vdut",
-                "--Mdir", str(build_dir), "-CFLAGS", f"-std=c++17 {gtest_flags}",
+                "--Mdir", str(build_dir), "-CFLAGS",
+                f"-std=c++17 {gtest_flags} -DTB_FULL_RV32I=1 -DTB_WAIT=0ULL",
             ],
             check=True,
         )

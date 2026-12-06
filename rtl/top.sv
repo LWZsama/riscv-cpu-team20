@@ -1,6 +1,8 @@
 module top #(
     DATA_WIDTH = 32,
-    parameter bit FULL_RV32I = 1'b1
+    parameter bit          FULL_RV32I = 1'b1,
+    parameter bit          PIPELINED  = 1'b0,
+    parameter int unsigned RAM_WAIT   = 0
 ) (
     input  logic                  clk,
     input  logic                  rst,
@@ -62,7 +64,9 @@ module top #(
         .err_o   (fetch_err)
     );
 
-    dmem u_dmem (
+    dmem #(
+        .WAIT (RAM_WAIT)
+    ) u_dmem (
         .clk     (clk),
         .rst     (rst),
         .req_i   (ram_req),
@@ -75,40 +79,77 @@ module top #(
         .rdata_o (ram_rdata)
     );
 
-    cpu_single #(
-        .DATA_WIDTH (DATA_WIDTH),
-        .FULL_RV32I (FULL_RV32I)
-    ) my_cpu_single (
-        .clk_i (clk),
-        .rst_i (rst),
+    generate
+        if (PIPELINED) begin : gen_pipe
+            cpu_pipe my_cpu_pipe (
+                .clk_i (clk),
+                .rst_i (rst),
 
-        .i_instr_i (instr),
-        .i_err_i   (fetch_err),
-        .i_addr_o  (pc),
+                .i_instr_i (instr),
+                .i_err_i   (fetch_err),
+                .i_addr_o  (pc),
 
-        .d_req_o   (d_req),
-        .d_we_o    (d_we),
-        .d_addr_o  (d_addr),
-        .d_wdata_o (d_wdata),
-        .d_wstrb_o (d_wstrb),
+                .d_req_o   (d_req),
+                .d_we_o    (d_we),
+                .d_addr_o  (d_addr),
+                .d_wdata_o (d_wdata),
+                .d_wstrb_o (d_wstrb),
 
-        .d_done_i  (d_done),
-        .d_err_i   (d_err),
-        .d_rdata_i (d_rdata),
+                .d_done_i  (d_done),
+                .d_err_i   (d_err),
+                .d_rdata_i (d_rdata),
 
-        .retire_valid_o (retire_valid),
-        .retire_pc_o    (retire_pc),
-        .retire_instr_o (retire_instr),
-        .retire_write_o (retire_write),
-        .retire_rd_o    (retire_rd),
-        .retire_value_o (retire_value),
+                .retire_valid_o (retire_valid),
+                .retire_pc_o    (retire_pc),
+                .retire_instr_o (retire_instr),
+                .retire_write_o (retire_write),
+                .retire_rd_o    (retire_rd),
+                .retire_value_o (retire_value),
 
-        .fault_o      (fault),
-        .fault_code_o (fault_code),
-        .fault_pc_o   (fault_pc),
+                .fault_o      (fault),
+                .fault_code_o (fault_code),
+                .fault_pc_o   (fault_pc),
 
-        .a0_o (a0)
-    );
+                .a0_o (a0)
+            );
+        end
+        else begin : gen_single    
+            cpu_single #(
+                .DATA_WIDTH (DATA_WIDTH),
+                .FULL_RV32I (FULL_RV32I)
+            ) my_cpu_single (
+                .clk_i (clk),
+                .rst_i (rst),
+
+                .i_instr_i (instr),
+                .i_err_i   (fetch_err),
+                .i_addr_o  (pc),
+
+                .d_req_o   (d_req),
+                .d_we_o    (d_we),
+                .d_addr_o  (d_addr),
+                .d_wdata_o (d_wdata),
+                .d_wstrb_o (d_wstrb),
+
+                .d_done_i  (d_done),
+                .d_err_i   (d_err),
+                .d_rdata_i (d_rdata),
+
+                .retire_valid_o (retire_valid),
+                .retire_pc_o    (retire_pc),
+                .retire_instr_o (retire_instr),
+                .retire_write_o (retire_write),
+                .retire_rd_o    (retire_rd),
+                .retire_value_o (retire_value),
+
+                .fault_o      (fault),
+                .fault_code_o (fault_code),
+                .fault_pc_o   (fault_pc),
+
+                .a0_o (a0)
+            );
+        end
+    endgenerate
 
     // decode the data memory address
     assign trigger_sel = (d_addr == 32'h00000000);
