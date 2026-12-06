@@ -1,5 +1,10 @@
 #include "base_testbench.h"
 #include <fstream>
+#include <cstdint>
+
+#ifndef TB_WAIT
+#define TB_WAIT 0
+#endif
 
 class DmemTestbench : public BaseTestbench
 {
@@ -10,6 +15,9 @@ protected:
         image << "\n44 33 22 11";
         image.close();
         BaseTestbench::SetUp();
+        top->rst = 1;
+        clockCycle();
+        top->rst = 0;
     }
     void initializeInputs() override
     {
@@ -21,12 +29,35 @@ protected:
         top->wdata_i = 0;
         top->addr_i = 0x10000u;
     }
+
+    void clockCycle()
+    {
+        top->clk = 0;
+        top->eval();
+        top->clk = 1;
+        top->eval();
+        top->clk = 0;
+        top->eval();
+    }
+
+    void waitForCompletion()
+    {
+        top->eval();
+        for (std::uint64_t cycle = 0; cycle < TB_WAIT; ++cycle)
+        {
+            ASSERT_EQ(top->done_o, 0u);
+            EXPECT_EQ(top->err_o, 0u);
+            EXPECT_EQ(top->rdata_o, 0u);
+            clockCycle();
+        }
+        ASSERT_EQ(top->done_o, 1u);
+    }
 };
 
 TEST_F(DmemTestbench, ReadsFirstImageWord)
 {
     top->req_i = 1;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
     EXPECT_EQ(top->rdata_o, 0x11223344u);
@@ -39,7 +70,7 @@ TEST_F(DmemTestbench, WritesOneByteLane)
     top->we_i = 1;
     top->wstrb_i = 0x2;
     top->wdata_i = 0x0000CD00;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1);
     EXPECT_EQ(top->err_o, 0);
 
@@ -50,7 +81,7 @@ TEST_F(DmemTestbench, WritesOneByteLane)
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
     EXPECT_EQ(top->rdata_o, 0x1122CD44u);
@@ -63,7 +94,7 @@ TEST_F(DmemTestbench, WritesOneByteLane)
     top->eval();
     top->clk = 0;
     top->rst = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
     EXPECT_EQ(top->rdata_o, 0x1122CD44u);
@@ -76,7 +107,7 @@ TEST_F(DmemTestbench, LastValidRam)
     top->we_i = 1;
     top->wstrb_i = 0xFu;
     top->wdata_i = 0x89ABCDEFu;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     top->rst = 0;
     top->clk = 1;
     top->eval();
@@ -84,17 +115,19 @@ TEST_F(DmemTestbench, LastValidRam)
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
     EXPECT_EQ(top->rdata_o, 0x89ABCDEFu);
+    clockCycle();
     top->addr_i = 0x20000u;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 1u);
     EXPECT_EQ(top->rdata_o, 0u);
+    clockCycle();
     top->addr_i = 0x10001u;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 1u);
     EXPECT_EQ(top->rdata_o, 0u);
@@ -107,7 +140,7 @@ TEST_F(DmemTestbench, RejectsZeroMaskWrite)
     top->we_i = 1;
     top->wstrb_i = 0x0;
     top->wdata_i = 0xFFFFFFFFu;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 1u);
     EXPECT_EQ(top->rdata_o, 0u);
@@ -116,7 +149,7 @@ TEST_F(DmemTestbench, RejectsZeroMaskWrite)
     top->clk = 0;
     top->we_i = 0;
     top->wdata_i = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0);
     EXPECT_EQ(top->rdata_o, 0x11223344u);
@@ -129,7 +162,7 @@ TEST_F(DmemTestbench, SingleByteMaskCoverage)
     top->we_i = 1;
     top->wstrb_i = 0x1;
     top->wdata_i = 0x000000AA;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1);
     EXPECT_EQ(top->err_o, 0);
     top->clk = 1;
@@ -138,15 +171,16 @@ TEST_F(DmemTestbench, SingleByteMaskCoverage)
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval(); // read the same address.
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion()); // read the same address.
     EXPECT_EQ(top->rdata_o, 0x112233AAu);
 
+    clockCycle();
     top->clk = 0;
     top->req_i = 1;
     top->we_i = 1;
     top->wstrb_i = 0x4;
     top->wdata_i = 0x00BB0000;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1);
     EXPECT_EQ(top->err_o, 0);
     top->clk = 1;
@@ -155,15 +189,16 @@ TEST_F(DmemTestbench, SingleByteMaskCoverage)
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval(); // read the same address.
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion()); // read the same address.
     EXPECT_EQ(top->rdata_o, 0x11BB33AAu);
 
+    clockCycle();
     top->clk = 0;
     top->req_i = 1;
     top->we_i = 1;
     top->wstrb_i = 0x8;
     top->wdata_i = 0xCC000000;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1);
     EXPECT_EQ(top->err_o, 0);
     top->clk = 1;
@@ -172,7 +207,7 @@ TEST_F(DmemTestbench, SingleByteMaskCoverage)
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval(); // read the same address.
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion()); // read the same address.
     EXPECT_EQ(top->rdata_o, 0xCCBB33AAu);
 }
 
@@ -183,34 +218,36 @@ TEST_F(DmemTestbench, WritesLowRamAddresses)
     top->we_i = 1;
     top->wstrb_i = 0xFu;
     top->wdata_i = 0x12345678u;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     top->clk = 1;
     top->eval();
     top->clk = 0;
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
     EXPECT_EQ(top->rdata_o, 0x12345678u);
+    clockCycle();
     top->addr_i = 0x00100u;
     top->we_i = 1;
     top->wstrb_i = 0xFu;
     top->wdata_i = 0xA5B6C7D8u;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     top->clk = 1;
     top->eval();
     top->clk = 0;
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
     EXPECT_EQ(top->rdata_o, 0xA5B6C7D8u);
+    clockCycle();
     top->addr_i = 0x00000u;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
     EXPECT_EQ(top->rdata_o, 0x12345678u);
@@ -223,7 +260,7 @@ TEST_F(DmemTestbench, WritesMixedMasks)
     top->we_i = 1;
     top->wstrb_i = 0x2u;
     top->wdata_i = 0x0000CD00u;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
 
@@ -233,13 +270,14 @@ TEST_F(DmemTestbench, WritesMixedMasks)
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->rdata_o, 0x1122CD44u);
 
+    clockCycle();
     top->we_i = 1;
     top->wstrb_i = 0xCu;
     top->wdata_i = 0xA5B60000u;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
 
@@ -249,13 +287,14 @@ TEST_F(DmemTestbench, WritesMixedMasks)
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->rdata_o, 0xA5B6CD44u);
 
+    clockCycle();
     top->we_i = 1;
     top->wstrb_i = 0xFu;
     top->wdata_i = 0x11223344u;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
 
@@ -265,7 +304,7 @@ TEST_F(DmemTestbench, WritesMixedMasks)
     top->we_i = 0;
     top->wstrb_i = 0;
     top->wdata_i = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->rdata_o, 0x11223344u);
 }
 
@@ -276,18 +315,42 @@ TEST_F(DmemTestbench, CompletesRepeatedRequests)
     top->we_i = 1;
     top->wstrb_i = 0x2u;
     top->wdata_i = 0x0000CD00u;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
 
     top->clk = 1;
     top->eval();
     top->clk = 0;
-    top->eval();
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
     EXPECT_EQ(top->done_o, 1u);
     EXPECT_EQ(top->err_o, 0u);
     top->clk = 1;
     top->eval();
+}
+
+TEST_F(DmemTestbench, ResetCancelsPendingWrite)
+{
+    if (TB_WAIT == 0)
+        GTEST_SKIP() << "Zero-wait RAM has no pending cycle";
+
+    top->req_i = 1;
+    top->we_i = 1;
+    top->wstrb_i = 0xFu;
+    top->wdata_i = 0xFFFFFFFFu;
+    top->eval();
+    ASSERT_EQ(top->done_o, 0u);
+    clockCycle();
+
+    top->rst = 1;
+    top->eval();
+    EXPECT_EQ(top->done_o, 0u);
+    clockCycle();
+
+    top->rst = 0;
+    top->we_i = 0;
+    ASSERT_NO_FATAL_FAILURE(waitForCompletion());
+    EXPECT_EQ(top->rdata_o, 0x11223344u);
 }
 
 int main(int argc, char **argv)

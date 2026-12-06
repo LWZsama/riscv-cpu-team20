@@ -22,7 +22,21 @@ module dmem (
         $readmemh("data.hex", ram, 32'h0001_0000);
     end
 
-    assign done_o = (WAIT == 0) && req_i && !rst;
+    if (WAIT == 0) begin : gen_zero_wait
+        assign done_o = req_i && !rst;
+    end else begin : gen_wait
+        localparam int COUNT_WIDTH = $clog2(64'd1 + 64'(WAIT));
+        logic [COUNT_WIDTH-1:0] wait_count;
+
+        assign done_o = req_i && !rst && (wait_count == COUNT_WIDTH'(WAIT));
+
+        always_ff @(posedge clk) begin
+            if (rst || !req_i || done_o)
+                wait_count <= '0;
+            else
+                wait_count <= wait_count + 1'b1;
+        end
+    end
     assign err_o = (done_o && (addr_i[1:0] != 2'b00 || addr_i > 32'h0001_FFFC || (we_i && (wstrb_i == 4'b0))));
     assign rdata_o = done_o && !err_o && !we_i ? {ram[addr_i+3], ram[addr_i+2], ram[addr_i+1], ram[addr_i]} : 32'h0;
 
