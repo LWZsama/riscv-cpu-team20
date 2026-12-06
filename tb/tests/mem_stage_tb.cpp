@@ -51,7 +51,7 @@ TEST_F(MemStageTestbench, PassesNonMemoryInstruction)
     top->mem_ex_result_i = 0x100u;
     top->mem_write_rd_i = 1;
     top->mem_rd_i = 10;
-    top->mem_instr_i = 0x10000513u; // addi a0, x0, 256
+    top->mem_instr_i = 0x10000513u;
     top->eval();
     EXPECT_EQ(top->d_req_o, 0);
     EXPECT_EQ(top->mem_wait_o, 0);
@@ -100,6 +100,7 @@ TEST_F(MemStageTestbench, WaitsForLoadCompletion)
 
 TEST_F(MemStageTestbench, IssuesByteStore)
 {
+    // check a store at byte offset 1 drives lane 1 of the aligned word
     top->rst_i = 1;
     clockCycle();
     top->rst_i = 0;
@@ -115,6 +116,60 @@ TEST_F(MemStageTestbench, IssuesByteStore)
     EXPECT_EQ(top->d_wstrb_o, 0x2u);
     EXPECT_EQ(top->d_wdata_o, 0x00005A00u);
 }
+
+TEST_F(MemStageTestbench, MisalignedWordStore)
+{
+    // check a misaligned word store reports fault 4 without issuing a request
+    top->rst_i = 1;
+    clockCycle();
+    top->rst_i = 0;
+    top->mem_valid_i = 1;
+    top->mem_kind_i = 2;
+    top->mem_size_i = 2;
+    top->mem_eff_addr_i = 0x10001u;
+    top->mem_pc_i = 0xBFC00004u;
+    top->mem_write_rd_i = 1;
+    top->eval();
+    EXPECT_EQ(top->d_req_o, 0u);
+    EXPECT_EQ(top->mem_final_fault_code_o, 4u);
+    clockCycle();
+    EXPECT_EQ(top->wb_valid_o, 1);
+    EXPECT_EQ(top->wb_pc_o, 0xBFC00004u);
+    EXPECT_EQ(top->wb_fault_code_o, 4u);
+    EXPECT_EQ(top->wb_write_rd_o, 0u);
+}
+
+TEST_F(MemStageTestbench, ReportsRamError)
+{
+    // check a downstream RAM error reaches WB with the load's PC
+    top->rst_i = 1;
+    clockCycle();
+    top->rst_i = 0;
+    top->mem_valid_i = 1;
+    top->mem_kind_i = 1;
+    top->mem_size_i = 2;
+    top->mem_eff_addr_i = 0x10000u;
+    top->mem_pc_i = 0xBFC00008u;
+    top->mem_rd_i = 10;
+    top->mem_write_rd_i = 1;
+    top->eval();
+    ASSERT_EQ(top->d_req_o, 1u);
+    EXPECT_EQ(top->mem_wait_o, 1u);
+    EXPECT_EQ(top->mem_final_fault_code_o, 0u);
+
+    // RAM completes the request with an error
+    top->d_done_i = 1;
+    top->d_err_i = 1;
+    top->eval();
+    EXPECT_EQ(top->mem_wait_o, 0u);
+    EXPECT_EQ(top->mem_final_fault_code_o, 5u);
+    clockCycle();
+    EXPECT_EQ(top->wb_valid_o, 1u);
+    EXPECT_EQ(top->wb_pc_o, 0xBFC00008u);
+    EXPECT_EQ(top->wb_fault_code_o, 5u);
+    EXPECT_EQ(top->wb_write_rd_o, 0u);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

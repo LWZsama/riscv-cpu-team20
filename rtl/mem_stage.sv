@@ -64,19 +64,39 @@ module mem_stage (
     always_ff @(posedge clk_i) begin
         if (rst_i) begin
             wb_valid_o <= 1'b0;
-        end else if (mem_valid_i && !mem_kill_i && ((mem_kind_i == cpu_types::MEM_NONE) || (d_req_o && d_done_i && !d_err_i))) begin
-            wb_valid_o    <= 1'b1;
-            wb_value_o    <= (mem_kind_i == cpu_types::MEM_LOAD) ? lsu_load_value : mem_ex_result_i;
-            wb_pc_o       <= mem_pc_i;
-            wb_instr_o    <= mem_instr_i;
-            wb_rd_o       <= mem_rd_i;
-            wb_write_rd_o <= mem_write_rd_i;
+        end else if (mem_valid_i && !mem_kill_i &&
+                     ((mem_final_fault_code_o != 3'd0) ||
+                         (mem_kind_i == cpu_types::MEM_NONE) ||
+                         (d_req_o && d_done_i && !d_err_i))) begin
+            wb_valid_o      <= 1'b1;
+            wb_value_o      <= (mem_kind_i == cpu_types::MEM_LOAD) ? lsu_load_value : mem_ex_result_i;
+            wb_pc_o         <= mem_pc_i;
+            wb_instr_o      <= mem_instr_i;
+            wb_rd_o         <= mem_rd_i;
+            wb_write_rd_o   <= mem_write_rd_i && (mem_final_fault_code_o == 3'd0);
+            wb_fault_code_o <= mem_final_fault_code_o;
         end else begin
             wb_valid_o <= 1'b0;
         end
     end
 
-    assign d_req_o = mem_valid_i && !rst_i && !mem_kill_i && (mem_fault_code_i == '0) && !lsu_misaligned && ((mem_kind_i == cpu_types::MEM_LOAD) || (mem_kind_i == cpu_types::MEM_STORE));
+    assign d_req_o = mem_valid_i && !rst_i && !mem_kill_i &&
+                     (mem_fault_code_i == '0) && !lsu_misaligned &&
+                     ((mem_kind_i == cpu_types::MEM_LOAD) ||
+                      (mem_kind_i == cpu_types::MEM_STORE));
     assign mem_wait_o = d_req_o && !d_done_i;
     assign d_we_o = (mem_kind_i == cpu_types::MEM_STORE);
+
+    always_comb begin
+        mem_final_fault_code_o = 3'd0;
+
+        if (mem_valid_i && !rst_i && !mem_kill_i) begin
+            if (mem_fault_code_i != 3'd0)
+                mem_final_fault_code_o = mem_fault_code_i;
+            else if (lsu_misaligned)
+                mem_final_fault_code_o = 3'd4;
+            else if (d_req_o && d_done_i && d_err_i)
+                mem_final_fault_code_o = 3'd5;
+        end
+    end
 endmodule
