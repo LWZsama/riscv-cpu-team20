@@ -78,7 +78,7 @@ batch_dir=$(mktemp -d "$build_root/run.XXXXXX") || exit 1
 test_number=0
 for file in "${files[@]}"; do
     case "${file##*/}" in
-        verify.cpp|f1_tb.cpp|pdf_tb.cpp) name="top" ;;
+        verify.cpp|f1_tb.cpp|pdf_tb.cpp|pipe_tb.cpp) name="top" ;;
         *) name=$(basename "$file" _tb.cpp | cut -f1 -d\-) ;;
     esac
 
