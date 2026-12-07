@@ -24,7 +24,8 @@ fails=0
 total_tests=0
 
 # select the instruction set variant
-case "${VARIANT:-single-rv32i}" in
+variant=${VARIANT:-single-rv32i}
+case "$variant" in
     single)
         full_rv32i=0
         ;;
@@ -46,23 +47,31 @@ else
     exit 1
 fi
 
-# Handle terminal arguments
+# Select the testbenches for this core.
 if [[ $# -eq 0 ]]; then
-    # If no arguments provided, run all tests
     shopt -s nullglob
-    files=("${TEST_FOLDER}"/*.cpp)
+    candidates=("${TEST_FOLDER}"/*.cpp)
 else
-    files=()
+    candidates=("$@")
+fi
 
-    for file in "$@"; do
-        if [[ ! -f "$file" ]]; then
-            printf 'Test file not found: %s\n' "$file" >&2
+files=()
+for file in "${candidates[@]}"; do
+    if [[ ! -f "$file" ]]; then
+        printf 'Test file not found: %s\n' "$file" >&2
+        exit 1
+    fi
+    test_path=$(realpath "$file") || exit 1
+    if [[ "${test_path##*/}" == pipe_dep_tb.cpp && "$variant" == single* ]]; then
+        if (( $# > 0 )); then
+            printf 'pipe_dep_tb.cpp requires the pipelined core (selected %s).\n' "$variant" >&2
             exit 1
         fi
-        test_path=$(realpath "$file") || exit 1
-        files+=("$test_path")
-    done
-fi
+        printf 'Skipping pipe_dep_tb.cpp (pipeline only).\n'
+        continue
+    fi
+    files+=("$test_path")
+done
 
 if (( ${#files[@]} == 0 )); then
     printf 'No testbench files found in %s\n' "$TEST_FOLDER" >&2
@@ -78,7 +87,7 @@ batch_dir=$(mktemp -d "$build_root/run.XXXXXX") || exit 1
 test_number=0
 for file in "${files[@]}"; do
     case "${file##*/}" in
-        verify.cpp|f1_tb.cpp|pdf_tb.cpp|pipe_tb.cpp) name="top" ;;
+        verify.cpp|f1_tb.cpp|pdf_tb.cpp|pipe_tb.cpp|pipe_dep_tb.cpp) name="top" ;;
         *) name=$(basename "$file" _tb.cpp | cut -f1 -d\-) ;;
     esac
 
