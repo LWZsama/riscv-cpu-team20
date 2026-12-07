@@ -175,6 +175,68 @@ module cpu_pipe #(
         .a0_o        (a0_o)
     );
 
+
+    ex_stage my_ex_stage (
+        // clock and pipeline control
+        .clk_i       (clk_i),
+        .rst_i       (rst_i),
+        .mem_clear_i (mem_clear),
+        .mem_hold_i  (mem_hold),
+
+        // ID sources and WB forwarding
+        .id_valid_i     (if_id.valid),
+        .id_use_rs1_i   (id_dec.use_rs1),
+        .id_use_rs2_i   (id_dec.use_rs2),
+        .id_rs1_i       (id_dec.rs1),
+        .id_rs2_i       (id_dec.rs2),
+        .wb_can_write_i (wb_can_write),
+        .wb_rd_i        (wb_rd),
+        .wb_value_i     (wb_value),
+
+        // ID/EX
+        .ex_valid_i         (id_ex.valid),
+        .ex_fetch_err_i     (id_ex.fetch_err),
+        .ex_illegal_i       (id_ex.dec.illegal),
+        .ex_write_rd_i      (id_ex.dec.write_rd),
+        .ex_src_a_pc_i      (id_ex.dec.src_a_pc),
+        .ex_src_b_imm_i     (id_ex.dec.src_b_imm),
+        .ex_unsigned_load_i (id_ex.dec.unsigned_load),
+        .ex_rs1_i           (id_ex.dec.rs1),
+        .ex_rs2_i           (id_ex.dec.rs2),
+        .ex_rd_i            (id_ex.dec.rd),
+        .ex_alu_op_i        (id_ex.dec.alu_op),
+        .ex_flow_i          (id_ex.dec.flow),
+        .ex_wb_sel_i        (id_ex.dec.wb_sel),
+        .ex_mem_kind_i      (id_ex.dec.mem_kind),
+        .ex_size_i          (id_ex.dec.size),
+        .ex_pc_i            (id_ex.pc),
+        .ex_instr_i         (id_ex.instr),
+        .ex_imm_i           (id_ex.dec.imm),
+        .ex_rs1_value_i     (id_ex.rs1_value),
+        .ex_rs2_value_i     (id_ex.rs2_value),
+
+        // pipeline control
+        .ex_load_use_o   (ex_load_use),
+        .ex_taken_o      (ex_taken),
+        .ex_target_o     (ex_target),
+        .ex_fault_code_o (ex_fault_code),
+
+        // registered EX/MEM
+        .mem_valid_o         (mem_valid),
+        .mem_pc_o            (mem_pc),
+        .mem_instr_o         (mem_instr),
+        .mem_fault_code_o    (mem_fault_code),
+        .mem_rd_o            (mem_rd),
+        .mem_write_rd_o      (mem_write_rd),
+        .mem_ex_result_o     (mem_ex_result),
+        .mem_kind_o          (mem_kind),
+        .mem_size_o          (mem_size),
+        .mem_unsigned_load_o (mem_unsigned_load),
+        .mem_eff_addr_o      (mem_eff_addr),
+        .mem_store_value_o   (mem_store_value)
+    );
+
+
     mem_stage my_mem_stage (
         // clock & pipeline control
         .clk_i      (clk_i),
