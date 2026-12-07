@@ -266,4 +266,16 @@ public:
     {
         return top->rootp->top__DOT__bus_write_data;
     }
+
+    // return the cache stats
+    uint64_t cacheHits() const
+    {
+        return top->rootp->top__DOT__cache_hits;
+    }
+
+    uint64_t cacheMisses() const
+    {
+        return top->rootp->top__DOT__cache_misses;
+    }
+
 };
