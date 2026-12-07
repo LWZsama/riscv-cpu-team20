@@ -34,6 +34,21 @@ protected:
     }
 };
 
+class CachePerfTestbench : public CpuTestbench
+{
+protected:
+    std::string programSource() const override
+    {
+        return "asm/cache_perf.S";
+    }
+
+    std::string dataSource() const override
+    {
+        return "asm/pdf_mini.mem";
+    }
+};
+
+
 TEST_F(PipeWaitTestbench, FlushesWrongPath)
 {
     ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
@@ -79,6 +94,70 @@ TEST_F(PipeWaitTestbench, FlushesWrongPath)
     EXPECT_EQ(top->a0, 90u);
 }
 
+TEST_F(CachePerfTestbench, RepeatedLoads)
+{
+    ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 2));
+    top->rst = 0;
+
+    const auto donePC = symbolPC("done");
+
+    unsigned retired = 0;
+    uint64_t cycles = 0;
+    unsigned reads = 0;
+    unsigned writes = 0;
+    bool reachedDone = false;
+
+    const uint64_t max_cycles = CYCLES * (1ull + TB_WAIT);
+
+    for (uint64_t cycle = 0; cycle < max_cycles; cycle++){
+        ASSERT_NO_FATAL_FAILURE(runSimulation(top->clk, 1));
+        cycles++;
+
+        ASSERT_FALSE(fault());
+
+        if (busReadValid()){
+            reads++;
+        }
+
+        if (busWriteValid()){
+            writes++;
+        }
+
+        if (retireValid()){
+            retired++;
+
+            if (retirePC() == donePC){
+                reachedDone = true;
+                break;
+            }
+        }
+    }
+
+    ASSERT_TRUE(reachedDone) << "done did not retire";
+    EXPECT_EQ(retired, 68u);
+    EXPECT_EQ(top->a0, 112u);
+    EXPECT_EQ(writes, 0u);
+
+#if TB_ENABLE_CACHE
+    EXPECT_EQ(reads, 4u);
+    EXPECT_EQ(cacheHits(), 15u);
+    EXPECT_EQ(cacheMisses(), 1u);
+#else
+    EXPECT_EQ(reads, 16u);
+    EXPECT_EQ(cacheHits(), 0u);
+    EXPECT_EQ(cacheMisses(), 0u);
+#endif
+
+    std::cout   << "\033[36m\nWAIT=" << TB_WAIT
+                << " | Cycles=" << cycles
+                << " | Retired=" << retired
+                << " | RAM reads=" << reads
+                << " | RAM writes=" << writes
+                << " | Cache hits=" << cacheHits()
+                << " | Cache misses=" << cacheMisses()
+                << "\033[0m\n" << std::endl;
+}
+
 // migrate Joey's work from pipe_dep_tb
 TEST_F(PipeDepTestbench, ForwardsLoadResultAfterStall)
 {
@@ -105,13 +184,23 @@ TEST_F(PipeDepTestbench, ForwardsLoadResultAfterStall)
         ASSERT_FALSE(fault());
 
         if (busReadValid()){
+        #if TB_ENABLE_CACHE
+            ASSERT_LT(reads, 4u);
+            EXPECT_EQ(writes, 0u);
+        #else
             ASSERT_LT(reads, 2u);
             EXPECT_EQ(writes, reads);
+        #endif
             reads++;
         }
+        
         if (busWriteValid()){
             ASSERT_EQ(writes, 0u);
+        #if TB_ENABLE_CACHE
+            EXPECT_EQ(reads, 4u);
+        #else
             EXPECT_EQ(reads, 1u);
+        #endif
             EXPECT_EQ(busWriteAddr(), 0x10000u);
             EXPECT_EQ(busWriteStrb(), 0x4u);
             EXPECT_EQ(busWriteData(), 0x00800000u);
@@ -130,7 +219,7 @@ TEST_F(PipeDepTestbench, ForwardsLoadResultAfterStall)
                 EXPECT_EQ(retireValue(), 0x7Fu);
             }
             else if (pc == consumer_pc){
-                if (TB_PIPELINED && TB_WAIT == 0){
+                if (TB_PIPELINED && !TB_ENABLE_CACHE && TB_WAIT == 0){
                     EXPECT_EQ(cycle - load_cycle, 2u);
                 }
                 EXPECT_TRUE(retireWrite());
@@ -147,8 +236,17 @@ TEST_F(PipeDepTestbench, ForwardsLoadResultAfterStall)
 
     EXPECT_EQ(retired, count) << "done did not retire";
     EXPECT_EQ(writes, 1u);
-    EXPECT_EQ(reads, 2u);
     EXPECT_EQ(top->a0, 128u);
+
+    #if TB_ENABLE_CACHE
+    EXPECT_EQ(reads, 4u);
+    EXPECT_EQ(cacheHits(), 2u);
+    EXPECT_EQ(cacheMisses(), 1u);
+    #else
+    EXPECT_EQ(reads, 2u);
+    EXPECT_EQ(cacheHits(), 0u);
+    EXPECT_EQ(cacheMisses(), 0u);
+    #endif
 }
 
 int main(int argc, char **argv)
