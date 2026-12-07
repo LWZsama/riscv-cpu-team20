@@ -49,7 +49,7 @@ def main():
                 str(root / "rtl" / f"{module}.sv"), "--exe", str(source),
                 "-y", str(root / "rtl"), "--prefix", "Vdut",
                 "--Mdir", str(build_dir), "-CFLAGS",
-                f"-std=c++17 {gtest_flags} -DTB_FULL_RV32I=1 -DTB_WAIT=0ULL",
+                f"-std=c++17 {gtest_flags} -DTB_FULL_RV32I=1 -DTB_WAIT=0ULL -DTB_PIPELINED=1",
             ],
             check=True,
         )

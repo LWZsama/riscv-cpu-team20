@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # This script runs the testbench
-# Usage: [VARIANT=single|single-rv32i] [WAIT=N] ./doit.sh [test.cpp ...]
-# Defaults: single-rv32i, WAIT=0
+# Usage: [VARIANT=pipe-rv32i|single-rv32i|single] [WAIT=N] ./doit.sh [test.cpp ...]
+# Defaults: pipe-rv32i, WAIT=0
 
 # this script was improved with AI assistance (OpenAI GPT-6.2 Sol)
 
@@ -23,13 +23,19 @@ passes=0
 fails=0
 total_tests=0
 
-# select the instruction set variant
-variant=${VARIANT:-single-rv32i}
+# Select the core and its supported instructions
+variant=${VARIANT:-pipe-rv32i}
 case "$variant" in
     single)
+        pipelined=0
         full_rv32i=0
         ;;
     single-rv32i)
+        pipelined=0
+        full_rv32i=1
+        ;;
+    pipe-rv32i)
+        pipelined=1
         full_rv32i=1
         ;;
     *)
@@ -47,7 +53,7 @@ else
     exit 1
 fi
 
-# Select the testbenches for this core.
+# Collect the requested testbenches
 if [[ $# -eq 0 ]]; then
     shopt -s nullglob
     candidates=("${TEST_FOLDER}"/*.cpp)
@@ -62,14 +68,6 @@ for file in "${candidates[@]}"; do
         exit 1
     fi
     test_path=$(realpath "$file") || exit 1
-    if [[ "${test_path##*/}" == pipe_dep_tb.cpp && "$variant" == single* ]]; then
-        if (( $# > 0 )); then
-            printf 'pipe_dep_tb.cpp requires the pipelined core (selected %s).\n' "$variant" >&2
-            exit 1
-        fi
-        printf 'Skipping pipe_dep_tb.cpp (pipeline only).\n'
-        continue
-    fi
     files+=("$test_path")
 done
 
@@ -87,7 +85,7 @@ batch_dir=$(mktemp -d "$build_root/run.XXXXXX") || exit 1
 test_number=0
 for file in "${files[@]}"; do
     case "${file##*/}" in
-        verify.cpp|f1_tb.cpp|pdf_tb.cpp|pipe_tb.cpp|pipe_dep_tb.cpp) name="top" ;;
+        verify.cpp|f1_tb.cpp|pdf_tb.cpp|pipe_tb.cpp) name="top" ;;
         *) name=$(basename "$file" _tb.cpp | cut -f1 -d\-) ;;
     esac
 
@@ -124,6 +122,7 @@ for file in "${files[@]}"; do
             rtl_params+=("-GFULL_RV32I=1'b${full_rv32i}")
         fi
         if [[ "$name" == top ]]; then
+            rtl_params+=("-GPIPELINED=1'b${pipelined}")
             rtl_params+=("-GRAM_WAIT=${wait_cycles}")
         elif [[ "$name" == dmem ]]; then
             rtl_params+=("-GWAIT=${wait_cycles}")
@@ -135,7 +134,7 @@ for file in "${files[@]}"; do
                   --Mdir "$build_dir" \
                   --prefix Vdut \
                   -o Vdut \
-                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS} -DTB_FULL_RV32I=${full_rv32i} -DTB_WAIT=${wait_cycles}ULL" \
+                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS} -DTB_FULL_RV32I=${full_rv32i} -DTB_PIPELINED=${pipelined} -DTB_WAIT=${wait_cycles}ULL" \
                   -LDFLAGS "${GTEST_LIBS:--lgtest -lgtest_main -lpthread}"
     ) >> "$build_log" 2>&1 || {
         echo "${RED}Verilator failed. Full log: $build_log${RESET}" >&2
