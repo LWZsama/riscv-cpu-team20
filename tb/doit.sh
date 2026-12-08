@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # This script runs the testbench
-# Usage: [VARIANT=pipe-rv32i|single-rv32i|single] [WAIT=N] ./doit.sh [test.cpp ...]
+# Usage: [VARIANT=pipe-rv32i|cache-rv32i|single-rv32i|single] [WAIT=N] ./doit.sh [test.cpp ...]
 # Defaults: pipe-rv32i, WAIT=0
 
 # this script was improved with AI assistance (OpenAI GPT-6.2 Sol)
@@ -25,6 +25,7 @@ total_tests=0
 
 # Select the core and its supported instructions
 variant=${VARIANT:-pipe-rv32i}
+enable_cache=0
 case "$variant" in
     single)
         pipelined=0
@@ -34,9 +35,12 @@ case "$variant" in
         pipelined=0
         full_rv32i=1
         ;;
-    pipe-rv32i)
+    pipe-rv32i|cache-rv32i)
         pipelined=1
         full_rv32i=1
+        if [[ "$variant" == cache-rv32i ]]; then
+            enable_cache=1
+        fi
         ;;
     *)
         echo "Unsupported variant: $VARIANT" >&2
@@ -123,6 +127,7 @@ for file in "${files[@]}"; do
         fi
         if [[ "$name" == top ]]; then
             rtl_params+=("-GPIPELINED=1'b${pipelined}")
+            rtl_params+=("-GENABLE_CACHE=1'b${enable_cache}")
             rtl_params+=("-GRAM_WAIT=${wait_cycles}")
         elif [[ "$name" == dmem ]]; then
             rtl_params+=("-GWAIT=${wait_cycles}")
@@ -134,7 +139,7 @@ for file in "${files[@]}"; do
                   --Mdir "$build_dir" \
                   --prefix Vdut \
                   -o Vdut \
-                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS} -DTB_FULL_RV32I=${full_rv32i} -DTB_PIPELINED=${pipelined} -DTB_WAIT=${wait_cycles}ULL" \
+                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS} -DTB_FULL_RV32I=${full_rv32i} -DTB_PIPELINED=${pipelined} -DTB_ENABLE_CACHE=${enable_cache} -DTB_WAIT=${wait_cycles}ULL" \
                   -LDFLAGS "${GTEST_LIBS:--lgtest -lgtest_main -lpthread}"
     ) >> "$build_log" 2>&1 || {
         echo "${RED}Verilator failed. Full log: $build_log${RESET}" >&2
