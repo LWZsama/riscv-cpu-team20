@@ -1,43 +1,45 @@
 `include "cpu_types.svh"
 
-module ex_stage (
+module ex_stage #(
+    parameter bit ENABLE_M = 1'b0
+) (
     // clock and pipeline control
-    input  logic clk_i,
-    input  logic rst_i,
-    input  logic mem_clear_i,
-    input  logic mem_hold_i,
+    input logic clk_i,
+    input logic rst_i,
+    input logic mem_clear_i,
+    input logic mem_hold_i,
 
     // ID sources and WB forwarding
-    input  logic        id_valid_i,
-    input  logic        id_use_rs1_i,
-    input  logic        id_use_rs2_i,
-    input  logic [4:0]  id_rs1_i,
-    input  logic [4:0]  id_rs2_i,
-    input  logic        wb_can_write_i,
-    input  logic [4:0]  wb_rd_i,
-    input  logic [31:0] wb_value_i,
+    input logic        id_valid_i,
+    input logic        id_use_rs1_i,
+    input logic        id_use_rs2_i,
+    input logic [4:0]  id_rs1_i,
+    input logic [4:0]  id_rs2_i,
+    input logic        wb_can_write_i,
+    input logic [4:0]  wb_rd_i,
+    input logic [31:0] wb_value_i,
 
     // ID/EX
-    input  logic        ex_valid_i,
-    input  logic        ex_fetch_err_i,
-    input  logic        ex_illegal_i,
-    input  logic        ex_write_rd_i,
-    input  logic        ex_src_a_pc_i,
-    input  logic        ex_src_b_imm_i,
-    input  logic        ex_unsigned_load_i,
-    input  logic [4:0]  ex_rs1_i,
-    input  logic [4:0]  ex_rs2_i,
-    input  logic [4:0]  ex_rd_i,
-    input  logic [3:0]  ex_alu_op_i,
-    input  logic [3:0]  ex_flow_i,
-    input  logic [2:0]  ex_wb_sel_i,
-    input  logic [1:0]  ex_mem_kind_i,
-    input  logic [1:0]  ex_size_i,
-    input  logic [31:0] ex_pc_i,
-    input  logic [31:0] ex_instr_i,
-    input  logic [31:0] ex_imm_i,
-    input  logic [31:0] ex_rs1_value_i,
-    input  logic [31:0] ex_rs2_value_i,
+    input logic        ex_valid_i,
+    input logic        ex_fetch_err_i,
+    input logic        ex_illegal_i,
+    input logic        ex_write_rd_i,
+    input logic        ex_src_a_pc_i,
+    input logic        ex_src_b_imm_i,
+    input logic        ex_unsigned_load_i,
+    input logic [4:0]  ex_rs1_i,
+    input logic [4:0]  ex_rs2_i,
+    input logic [4:0]  ex_rd_i,
+    input logic [3:0]  ex_alu_op_i,
+    input logic [3:0]  ex_flow_i,
+    input logic [2:0]  ex_wb_sel_i,
+    input logic [1:0]  ex_mem_kind_i,
+    input logic [1:0]  ex_size_i,
+    input logic [31:0] ex_pc_i,
+    input logic [31:0] ex_instr_i,
+    input logic [31:0] ex_imm_i,
+    input logic [31:0] ex_rs1_value_i,
+    input logic [31:0] ex_rs2_value_i,
 
     // pipeline control
     output logic        ex_load_use_o,
@@ -84,6 +86,8 @@ module ex_stage (
     logic        branch_taken;
     logic        branch_misaligned;
 
+    logic [31:0] datapath_result;
+
     assign mem_can_write = ex_mem.valid && ex_mem.write_rd &&
                            (ex_mem.fault_code == 3'd0) && (ex_mem.rd != 5'd0);
 
@@ -112,18 +116,37 @@ module ex_stage (
     end
 
     datapath my_datapath (
-        .pc_i          (ex_pc_i),
-        .rs1_value_i   (ex_src_a),
-        .rs2_value_i   (ex_src_b),
-        .imm_i         (ex_imm_i),
-        .load_value_i  (32'd0), // loads get their value in mem
-        .src_a_pc_i    (ex_src_a_pc_i),
-        .src_b_imm_i   (ex_src_b_imm_i),
-        .alu_op_i      (ex_alu_op_i),
-        .wb_sel_i      (ex_wb_sel_i),
-        .alu_result_o  (ex_eff_addr),
-        .wb_value_o    (ex_result)
+        .pc_i         (ex_pc_i),
+        .rs1_value_i  (ex_src_a),
+        .rs2_value_i  (ex_src_b),
+        .imm_i        (ex_imm_i),
+        .load_value_i (32'd0), // loads get their value in mem
+        .src_a_pc_i   (ex_src_a_pc_i),
+        .src_b_imm_i  (ex_src_b_imm_i),
+        .alu_op_i     (ex_alu_op_i),
+        .wb_sel_i     (ex_wb_sel_i),
+        .alu_result_o (ex_eff_addr),
+        .wb_value_o   (datapath_result)
     );
+
+    generate
+        if (ENABLE_M) begin : gen_muldiv
+            logic [31:0] muldiv_result;
+
+            muldiv my_muldiv (
+                .a_i      (ex_src_a),
+                .b_i      (ex_src_b),
+                .op_i     (ex_instr_i[14:12]),
+                .result_o (muldiv_result)
+            );
+
+            assign ex_result = (ex_wb_sel_i == cpu_types::WB_MULDIV)
+                ? muldiv_result : datapath_result;
+        end
+        else begin : gen_no_muldiv
+            assign ex_result = datapath_result;
+        end
+    endgenerate
 
     branch_unit my_branch_unit (
         .pc_i         (ex_pc_i),
@@ -153,7 +176,7 @@ module ex_stage (
     assign ex_load_use_o = id_valid_i && ex_valid_i && !rst_i && (ex_fault_code_o == 3'd0) &&
                            (ex_mem_kind_i == cpu_types::MEM_LOAD) && ex_write_rd_i &&
                            (ex_rd_i != 5'd0) && ((id_use_rs1_i && (id_rs1_i == ex_rd_i)) ||
-                                                (id_use_rs2_i && (id_rs2_i == ex_rd_i)));
+                                                 (id_use_rs2_i && (id_rs2_i == ex_rd_i)));
 
     always_ff @(posedge clk_i) begin
         if (rst_i || mem_clear_i) begin

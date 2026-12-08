@@ -1,7 +1,8 @@
 `include "cpu_types.svh"
 
 module decode #(
-    parameter bit FULL_RV32I = 1'b0
+    parameter bit FULL_RV32I = 1'b0,
+    parameter bit ENABLE_M   = 1'b0
 ) (
     /* verilator lint_off UNUSEDSIGNAL */
     input  logic [31:0] instr_i,
@@ -183,7 +184,16 @@ module decode #(
                     end
 
 
-                    default: ;
+                    default: begin
+                        // RV32M
+                        if (ENABLE_M && funct7 == 7'b0000001) begin
+                            illegal_o  = 1'b0;
+                            write_rd_o = 1'b1;
+                            use_rs1_o  = 1'b1;
+                            use_rs2_o  = 1'b1;
+                            wb_sel_o   = cpu_types::WB_MULDIV;
+                        end
+                    end
                 endcase
             end
 

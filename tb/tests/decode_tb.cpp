@@ -393,7 +393,7 @@ TEST_F(DecodeTestbench, OutOfScopeInstructionsStayIllegal)
 {
     const std::uint32_t invalid[] = {
         0x02131293u, 0x0330000fu, 0x00000073u,
-        0x00100073u, 0x30001073u, 0x027302b3u
+        0x00100073u, 0x30001073u
     };
 
     for (auto instr : invalid)
@@ -445,6 +445,35 @@ TEST_F(DecodeTestbench, ShiftBoundariesAndWriteToZero)
     EXPECT_EQ(top->illegal_o, 0);
     EXPECT_EQ(top->write_rd_o, 1);
     EXPECT_EQ(top->rd_o, 0u);
+}
+
+TEST_F(DecodeTestbench, RV32MInstructions)
+{
+    for (unsigned funct3 = 0; funct3 < 8; funct3++){
+        top->instr_i = 0x027302b3u | (funct3 << 12);
+        top->eval();
+
+#if TB_ENABLE_M
+        EXPECT_EQ(top->illegal_o, 0u);
+        EXPECT_EQ(top->use_rs1_o, 1u);
+        EXPECT_EQ(top->use_rs2_o, 1u);
+        EXPECT_EQ(top->write_rd_o, 1u);
+
+        EXPECT_EQ(top->rs1_o, 6u);
+        EXPECT_EQ(top->rs2_o, 7u);
+        EXPECT_EQ(top->rd_o, 5u);
+        EXPECT_EQ(top->wb_sel_o, 5u);
+#else
+        EXPECT_EQ(top->illegal_o, 1u);
+        EXPECT_EQ(top->use_rs1_o, 0u);
+        EXPECT_EQ(top->use_rs2_o, 0u);
+        EXPECT_EQ(top->write_rd_o, 0u);
+        EXPECT_EQ(top->wb_sel_o, 0u);
+#endif
+
+        EXPECT_EQ(top->mem_kind_o, 0u);
+        EXPECT_EQ(top->flow_o, 0u);
+    }
 }
 
 int main(int argc, char **argv)
