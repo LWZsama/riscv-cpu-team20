@@ -521,6 +521,7 @@ TEST_F(OfficialLbuSbTestbench, ByteStoresAndLoads)
 
     const uint32_t expectedData[] = {0x00000064u, 0x0000c800u};
     const unsigned expectedMask[] = {1u, 2u};
+    const unsigned expectedReads = TB_ENABLE_CACHE ? 4u : 2u;
     unsigned writes = 0;
     unsigned reads = 0;
 
@@ -545,7 +546,7 @@ TEST_F(OfficialLbuSbTestbench, ByteStoresAndLoads)
     }
 
     EXPECT_EQ(writes, 2u);
-    EXPECT_EQ(reads, 2u);
+    EXPECT_EQ(reads, expectedReads);
     EXPECT_EQ(top->a0, 300u);
 }
 
