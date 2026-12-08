@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # This script runs the testbench
-# Usage: [VARIANT=pipe-rv32i|cache-rv32i|single-rv32i|single] [WAIT=N] ./doit.sh [test.cpp ...]
+# Usage: [VARIANT=pipe-rv32i|cache-rv32i|cache-rv32im|single-rv32i|single] [WAIT=N] ./doit.sh [test.cpp ...]
 # Defaults: cache-rv32i, WAIT=0
 
 # this script was improved with AI assistance (OpenAI GPT-6.2 Sol)
@@ -26,6 +26,7 @@ total_tests=0
 # Select the core and its supported instructions
 variant=${VARIANT:-cache-rv32i}
 enable_cache=0
+enable_m=0
 case "$variant" in
     single)
         pipelined=0
@@ -35,11 +36,16 @@ case "$variant" in
         pipelined=0
         full_rv32i=1
         ;;
-    pipe-rv32i|cache-rv32i)
+    pipe-rv32i)
         pipelined=1
         full_rv32i=1
-        if [[ "$variant" == cache-rv32i ]]; then
-            enable_cache=1
+        ;;
+    cache-rv32i|cache-rv32im)
+        pipelined=1
+        full_rv32i=1
+        enable_cache=1
+        if [[ "$variant" == cache-rv32im ]]; then
+            enable_m=1
         fi
         ;;
     *)
@@ -109,6 +115,7 @@ for file in "${files[@]}"; do
         rtl_params=()
         if [[ "$name" == top || "$name" == decode ]]; then
             rtl_params+=("-GFULL_RV32I=1'b${full_rv32i}")
+            rtl_params+=("-GENABLE_M=1'b${enable_m}")
         fi
         if [[ "$name" == top ]]; then
             rtl_params+=("-GPIPELINED=1'b${pipelined}")
@@ -124,7 +131,7 @@ for file in "${files[@]}"; do
                   --Mdir "$build_dir" \
                   --prefix Vdut \
                   -o Vdut \
-                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS} -DTB_FULL_RV32I=${full_rv32i} -DTB_PIPELINED=${pipelined} -DTB_ENABLE_CACHE=${enable_cache} -DTB_WAIT=${wait_cycles}ULL" \
+                  -CFLAGS "-std=c++17 ${GTEST_CFLAGS} -DTB_FULL_RV32I=${full_rv32i} -DTB_PIPELINED=${pipelined} -DTB_ENABLE_CACHE=${enable_cache} -DTB_ENABLE_M=${enable_m} -DTB_WAIT=${wait_cycles}ULL" \
                   -LDFLAGS "${GTEST_LIBS:--lgtest -lgtest_main -lpthread}"
     ) >> "$build_log" 2>&1 || {
         echo "${RED}Verilator failed. Full log: $build_log${RESET}" >&2

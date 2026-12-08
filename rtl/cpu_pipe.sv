@@ -1,7 +1,8 @@
 `include "cpu_types.svh"
 
 module cpu_pipe #(
-    parameter logic [31:0] RESET_PC = 32'hBFC0_0000
+    parameter logic [31:0] RESET_PC = 32'hBFC0_0000,
+    parameter bit          ENABLE_M = 1'b0
 ) (
     // clock and reset
     input logic clk_i,
@@ -138,7 +139,8 @@ module cpu_pipe #(
 
 
     decode #(
-        .FULL_RV32I (1'b1)
+        .FULL_RV32I (1'b1),
+        .ENABLE_M   (ENABLE_M)
     ) my_decode (
         .instr_i         (if_id.instr),
         .write_rd_o      (id_dec.write_rd),
@@ -176,7 +178,9 @@ module cpu_pipe #(
     );
 
 
-    ex_stage my_ex_stage (
+    ex_stage #(
+        .ENABLE_M (ENABLE_M)
+    ) my_ex_stage (
         // clock and pipeline control
         .clk_i       (clk_i),
         .rst_i       (rst_i),

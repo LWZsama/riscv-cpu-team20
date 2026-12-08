@@ -3,7 +3,8 @@ module top #(
     parameter bit          FULL_RV32I   = 1'b1,
     parameter bit          PIPELINED    = 1'b1,
     parameter bit          ENABLE_CACHE = 1'b1,
-    parameter int unsigned RAM_WAIT     = 0
+    parameter int unsigned RAM_WAIT     = 0,
+    parameter bit          ENABLE_M     = 1'b0
 ) (
     input  logic                  clk,
     input  logic                  rst,
@@ -100,7 +101,9 @@ module top #(
 
     generate
         if (PIPELINED) begin : gen_pipe
-            cpu_pipe my_cpu_pipe (
+            cpu_pipe #(
+                .ENABLE_M (ENABLE_M)
+            ) my_cpu_pipe (
                 .clk_i (clk),
                 .rst_i (rst),
 

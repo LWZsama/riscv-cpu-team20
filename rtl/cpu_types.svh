@@ -28,11 +28,12 @@ package cpu_types;
     localparam logic [3:0] BR_BGEU = 4'd8;
 
     // writeback sources
-    localparam logic [2:0] WB_NONE = 3'd0;
-    localparam logic [2:0] WB_ALU  = 3'd1;
-    localparam logic [2:0] WB_IMM  = 3'd2;
-    localparam logic [2:0] WB_MEM  = 3'd3;
-    localparam logic [2:0] WB_LINK = 3'd4;
+    localparam logic [2:0] WB_NONE   = 3'd0;
+    localparam logic [2:0] WB_ALU    = 3'd1;
+    localparam logic [2:0] WB_IMM    = 3'd2;
+    localparam logic [2:0] WB_MEM    = 3'd3;
+    localparam logic [2:0] WB_LINK   = 3'd4;
+    localparam logic [2:0] WB_MULDIV = 3'd5;
 
     // memory operations
     localparam logic [1:0] MEM_NONE  = 2'd0;
