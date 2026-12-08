@@ -4,7 +4,7 @@ module top #(
     parameter bit          PIPELINED    = 1'b1,
     parameter bit          ENABLE_CACHE = 1'b1,
     parameter int unsigned RAM_WAIT     = 0,
-    parameter bit          ENABLE_M     = 1'b0
+    parameter bit          ENABLE_M     = 1'b1
 ) (
     input  logic                  clk,
     input  logic                  rst,
