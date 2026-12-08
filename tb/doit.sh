@@ -103,21 +103,6 @@ for file in "${files[@]}"; do
     border=${border// /=}
     printf '\n%s\n%s\n%s\n' "$border" "$heading" "$border"
 
-    # Keep the legacy Fetch ROM path alongside the local program image.
-    if [[ "$name" == "fetch" ]]; then
-        (
-            cd "$run_dir" &&
-            "$SCRIPT_DIR/compile.sh" "$SCRIPT_DIR/asm/program.S" program.hex &&
-            mkdir -p ../rtl &&
-            cp program.hex ../rtl/program.hex
-        ) > "$build_log" 2>&1 || {
-            echo "${RED}Program compilation failed. Full log: $build_log${RESET}" >&2
-            tail -n 40 "$build_log" >&2
-            ((fails++))
-            continue
-        }
-    fi
-
     # Translate Verilog -> C++ including testbench
     (
         cd "$run_dir" || exit 1
