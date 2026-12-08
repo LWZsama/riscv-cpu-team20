@@ -118,6 +118,85 @@ TEST_F(CacheBusTestbench, ReturnsFourWordRefill)
     EXPECT_EQ(top->ram_req_o, 0u);
 }
 
+TEST_F(CacheBusTestbench, HoldsPartialStoreWhileRamWaits)
+{
+    top->rst_i = 1;
+    clockCycle();
+    top->rst_i = 0;
+
+    // store 0x5A in byte lane 1 of the word at 0x10000
+    top->req_i = 1;
+    top->we_i = 1;
+    top->addr_i = 0x10000u;
+    top->wdata_i = 0x00005A00u;
+    top->wstrb_i = 0x2u;
+    top->eval();
+
+    ASSERT_EQ(top->ram_req_o, 1u);
+    EXPECT_EQ(top->ram_we_o, 1u);
+    EXPECT_EQ(top->ram_addr_o, 0x10000u);
+    EXPECT_EQ(top->ram_wdata_o, 0x00005A00u);
+    EXPECT_EQ(top->ram_wstrb_o, 0x2u);
+    EXPECT_EQ(top->done_o, 0u);
+
+    clockCycle();
+    EXPECT_EQ(top->ram_req_o, 1u);
+    EXPECT_EQ(top->ram_we_o, 1u);
+    EXPECT_EQ(top->ram_addr_o, 0x10000u);
+    EXPECT_EQ(top->ram_wdata_o, 0x00005A00u);
+    EXPECT_EQ(top->ram_wstrb_o, 0x2u);
+    EXPECT_EQ(top->done_o, 0u);
+
+    top->ram_done_i = 1;
+    top->eval();
+    EXPECT_EQ(top->ram_req_o, 1u);
+    EXPECT_EQ(top->done_o, 1u);
+    EXPECT_EQ(top->err_o, 0u);
+    EXPECT_EQ(top->line_o[0], 0u);
+    clockCycle();
+}
+
+TEST_F(CacheBusTestbench, CompletesConsecutiveIdenticalStores)
+{
+    top->rst_i = 1;
+    clockCycle();
+    top->rst_i = 0;
+    top->req_i = 1;
+    top->we_i = 1;
+    top->addr_i = 0x10000u;
+    top->wdata_i = 0x00005A00u;
+    top->wstrb_i = 0x2u;
+    top->ram_done_i = 1;
+    top->eval();
+
+    ASSERT_EQ(top->ram_req_o, 1u);
+    EXPECT_EQ(top->ram_we_o, 1u);
+    EXPECT_EQ(top->done_o, 1u);
+    clockCycle();
+
+    // request fields unchanged in second store
+    top->ram_done_i = 0;
+    top->eval();
+    EXPECT_EQ(top->ram_req_o, 1u);
+    EXPECT_EQ(top->done_o, 0u);
+    clockCycle();
+
+    top->ram_done_i = 1;
+    top->eval();
+    EXPECT_EQ(top->ram_req_o, 1u);
+    EXPECT_EQ(top->ram_we_o, 1u);
+    EXPECT_EQ(top->ram_addr_o, 0x10000u);
+    EXPECT_EQ(top->ram_wdata_o, 0x00005A00u);
+    EXPECT_EQ(top->ram_wstrb_o, 0x2u);
+    EXPECT_EQ(top->done_o, 1u);
+    clockCycle();
+
+    top->req_i = 0;
+    top->eval();
+    EXPECT_EQ(top->ram_req_o, 0u);
+    EXPECT_EQ(top->done_o, 0u);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
