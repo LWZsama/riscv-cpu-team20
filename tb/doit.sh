@@ -2,7 +2,7 @@
 
 # This script runs the testbench
 # Usage: [VARIANT=pipe-rv32i|cache-rv32i|single-rv32i|single] [WAIT=N] ./doit.sh [test.cpp ...]
-# Defaults: pipe-rv32i, WAIT=0
+# Defaults: cache-rv32i, WAIT=0
 
 # this script was improved with AI assistance (OpenAI GPT-6.2 Sol)
 
@@ -24,7 +24,7 @@ fails=0
 total_tests=0
 
 # Select the core and its supported instructions
-variant=${VARIANT:-pipe-rv32i}
+variant=${VARIANT:-cache-rv32i}
 enable_cache=0
 case "$variant" in
     single)

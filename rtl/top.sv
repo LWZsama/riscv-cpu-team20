@@ -2,7 +2,7 @@ module top #(
     DATA_WIDTH = 32,
     parameter bit          FULL_RV32I   = 1'b1,
     parameter bit          PIPELINED    = 1'b1,
-    parameter bit          ENABLE_CACHE = 1'b0,
+    parameter bit          ENABLE_CACHE = 1'b1,
     parameter int unsigned RAM_WAIT     = 0
 ) (
     input  logic                  clk,
