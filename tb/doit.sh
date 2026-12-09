@@ -23,36 +23,7 @@ passes=0
 fails=0
 total_tests=0
 
-# Select the core and its supported instructions
-variant=${VARIANT:-cache-rv32im}
-enable_cache=0
-enable_m=0
-case "$variant" in
-    single)
-        pipelined=0
-        full_rv32i=0
-        ;;
-    single-rv32i)
-        pipelined=0
-        full_rv32i=1
-        ;;
-    pipe-rv32i)
-        pipelined=1
-        full_rv32i=1
-        ;;
-    cache-rv32i|cache-rv32im)
-        pipelined=1
-        full_rv32i=1
-        enable_cache=1
-        if [[ "$variant" == cache-rv32im ]]; then
-            enable_m=1
-        fi
-        ;;
-    *)
-        echo "Unsupported variant: $VARIANT" >&2
-        exit 1
-        ;;
-esac
+source "$SCRIPT_DIR/variant.sh" || exit 1
 
 # Limit the digit count before doing arithmetic, and interpret leading zeros as decimal
 wait_cycles=${WAIT-0}
@@ -113,16 +84,13 @@ for file in "${files[@]}"; do
     (
         cd "$run_dir" || exit 1
         rtl_params=()
-        if [[ "$name" == top || "$name" == decode ]]; then
-            rtl_params+=("-GFULL_RV32I=1'b${full_rv32i}")
-            rtl_params+=("-GENABLE_M=1'b${enable_m}")
-        fi
+
         if [[ "$name" == top ]]; then
-            rtl_params+=("-GPIPELINED=1'b${pipelined}")
-            rtl_params+=("-GENABLE_CACHE=1'b${enable_cache}")
-            rtl_params+=("-GRAM_WAIT=${wait_cycles}")
+            rtl_params=("${top_variant_args[@]}" "-GRAM_WAIT=${wait_cycles}")
+        elif [[ "$name" == decode ]]; then
+            rtl_params=("-GFULL_RV32I=1'b${full_rv32i}" "-GENABLE_M=1'b${enable_m}")
         elif [[ "$name" == dmem ]]; then
-            rtl_params+=("-GWAIT=${wait_cycles}")
+            rtl_params=("-GWAIT=${wait_cycles}")
         fi
         verilator -Wall --trace "${rtl_params[@]}" \
                   -cc "$RTL_FOLDER/$name.sv" \
