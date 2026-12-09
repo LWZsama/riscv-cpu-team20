@@ -53,8 +53,6 @@ module top #(
     // address decoding
     logic trigger_sel;
     logic ram_sel;
-    logic histogram_sel;
-    logic cacheable_sel;
 
     // backing RAM request
     logic        ram_req;
@@ -176,29 +174,16 @@ module top #(
     // decode the data memory address
     assign trigger_sel = (d_addr == 32'h00000000);
 
-    assign histogram_sel = (d_addr >= 32'h00000100) &&
-                           (d_addr <= 32'h000001FC);
-
-    assign cacheable_sel = (d_addr >= 32'h00000200) &&
-                           (d_addr <= 32'h0001FFFC);
-
-    assign ram_sel = histogram_sel || cacheable_sel;
+    assign ram_sel = (d_addr >= 32'h00000100) && (d_addr <= 32'h0001FFFC);
 
 
     generate
         if (PIPELINED && ENABLE_CACHE) begin : gen_cache
-            // cache to RAM request
-            logic        cache_ram_req;
-            logic        cache_ram_we;
-            logic [31:0] cache_ram_addr;
-            logic [31:0] cache_ram_wdata;
-            logic [3:0]  cache_ram_wstrb;
-            
             dcache my_dcache (
                 .clk_i (clk),
                 .rst_i (rst),
 
-                .d_req_i   (d_req && cacheable_sel),
+                .d_req_i   (d_req && ram_sel),
                 .d_we_i    (d_we),
                 .d_addr_i  (d_addr),
                 .d_wdata_i (d_wdata),
@@ -208,11 +193,11 @@ module top #(
                 .d_err_o   (cache_err),
                 .d_rdata_o (cache_rdata),
 
-                .ram_req_o   (cache_ram_req),
-                .ram_we_o    (cache_ram_we),
-                .ram_addr_o  (cache_ram_addr),
-                .ram_wdata_o (cache_ram_wdata),
-                .ram_wstrb_o (cache_ram_wstrb),
+                .ram_req_o   (ram_req),
+                .ram_we_o    (ram_we),
+                .ram_addr_o  (ram_addr),
+                .ram_wdata_o (ram_wdata),
+                .ram_wstrb_o (ram_wstrb),
 
                 .ram_done_i  (ram_done),
                 .ram_err_i   (ram_err),
@@ -221,13 +206,6 @@ module top #(
                 .cache_hits_o   (cache_hits),
                 .cache_misses_o (cache_misses)
             );
-
-            // select the RAM request source
-            assign ram_req   = histogram_sel ? d_req   : cache_ram_req;
-            assign ram_we    = histogram_sel ? d_we    : cache_ram_we;
-            assign ram_addr  = histogram_sel ? d_addr  : cache_ram_addr;
-            assign ram_wdata = histogram_sel ? d_wdata : cache_ram_wdata;
-            assign ram_wstrb = histogram_sel ? d_wstrb : cache_ram_wstrb;
         end
         else begin : gen_no_cache
             // forward CPU requests directly to RAM
@@ -261,7 +239,7 @@ module top #(
                 else
                     d_rdata = {31'b0, trigger};
             end
-            else if (PIPELINED && ENABLE_CACHE && cacheable_sel) begin
+            else if (PIPELINED && ENABLE_CACHE && ram_sel) begin
                 // forward the cache response
                 d_done  = cache_done;
                 d_err   = cache_err;
