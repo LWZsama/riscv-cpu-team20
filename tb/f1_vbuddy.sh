@@ -10,13 +10,13 @@ cd "$run_dir"
 
 "$tb_dir/compile.sh" "$tb_dir/asm/f1.S" program.hex
 : > data.hex
-cp "$tb_dir/tests/f1/vbuddy.cfg" .
+cp "$tb_dir/tests/vbuddy/vbuddy.cfg" .
 
 rtl_dir="$tb_dir/../rtl"
 
 verilator --cc --exe --build -j 4 --trace \
     --top-module top --prefix Vdut --Mdir build \
-    -y "$rtl_dir" "$rtl_dir/top.sv" "$tb_dir/tests/f1/f1_vbuddy.cpp" \
+    -y "$rtl_dir" "$rtl_dir/top.sv" "$tb_dir/tests/vbuddy/f1_vbuddy.cpp" \
     -CFLAGS "-std=c++17 -I$tb_dir/tests $(pkg-config --cflags gtest)" \
     -LDFLAGS "$(pkg-config --libs gtest)" \
     -o f1_vbuddy
