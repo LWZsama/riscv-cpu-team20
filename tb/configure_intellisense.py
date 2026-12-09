@@ -71,7 +71,7 @@ def main():
 
         files = [source]
         if source.name == "f1_tb.cpp":
-            files.append(source.parent / "f1" / "f1_vbuddy.cpp")
+            files.extend(sorted((source.parent / "vbuddy").glob("*_vbuddy.cpp")))
         if source.name == "verify.cpp":
             files += [source.parent / "base_testbench.h", source.parent / "testbench.h"]
         for file in files:

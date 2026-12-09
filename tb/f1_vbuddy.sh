@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Usage: [VARIANT=pipe-rv32i|cache-rv32i|cache-rv32im|single-rv32i|single] ./f1_vbuddy.sh
+# Defaults: cache-rv32im
+
 set -euo pipefail
 
 tb_dir=$(cd "$(dirname "$0")" && pwd)
