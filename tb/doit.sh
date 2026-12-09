@@ -87,6 +87,15 @@ for file in "${files[@]}"; do
 
         if [[ "$name" == top ]]; then
             rtl_params=("${top_variant_args[@]}" "-GRAM_WAIT=${wait_cycles}")
+            if [[ ${REPORT_A0:-0} == 1 ]]; then
+                cat > "$build_dir/report_a0.sv" <<'SV'
+module report_a0(input logic [31:0] a0);
+    final $display("FINAL_A0 %0d", a0);
+endmodule
+bind top report_a0 u_report_a0 (.a0(a0));
+SV
+                rtl_params+=(--top-module top "$build_dir/report_a0.sv")
+            fi
         elif [[ "$name" == decode ]]; then
             rtl_params=("-GFULL_RV32I=1'b${full_rv32i}" "-GENABLE_M=1'b${enable_m}")
         elif [[ "$name" == dmem ]]; then
