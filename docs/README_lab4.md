@@ -4,7 +4,8 @@ We built a single-cycle CPU that executes `addi` and `bne`. Michael worked on Fe
 
 ## Verification
 
-Run this from the repository root.
+These commands and results are for the [Lab 4 snapshot (`842f753`)](https://github.com/LWZsama/riscv-cpu-team20/tree/842f753).
+Run the commands from the repository root of that checkout. For the current project suite on `main`, see the [testbench guide](../tb/README.md).
 
 ```sh
 cd tb

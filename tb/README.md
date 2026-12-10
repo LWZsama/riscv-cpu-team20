@@ -29,6 +29,19 @@ You can change three things:
 VARIANT=cache-rv32i WAIT=2 ./tb/doit.sh tb/tests/dmem_tb.cpp tb/tests/pipe_tb.cpp
 ```
 
+### Reproducing the cache performance results
+
+Run the pipeline testbench with the cache off (`pipe-rv32i`) and on (`cache-rv32i`) at each RAM wait
+setting. `CachePerfTestbench.RepeatedLoads` prints the cycle count, retired instructions, backing RAM
+accesses, and cache hits and misses. Compare the output with the [cache performance table](../rtl/README.md#cache-performance).
+
+```sh
+VARIANT=pipe-rv32i WAIT=0 ./tb/doit.sh tb/tests/pipe_tb.cpp
+VARIANT=cache-rv32i WAIT=0 ./tb/doit.sh tb/tests/pipe_tb.cpp
+VARIANT=pipe-rv32i WAIT=2 ./tb/doit.sh tb/tests/pipe_tb.cpp
+VARIANT=cache-rv32i WAIT=2 ./tb/doit.sh tb/tests/pipe_tb.cpp
+```
+
 ## Official test programs
 
 ```sh
@@ -110,5 +123,5 @@ The files below are in `tb/tests/`. The first four run programs on the whole CPU
 | `lsu_tb.cpp`         | We check how the load/store unit picks bytes from a word, extends a load and reports misaligned accesses.                  | For a byte store at `0x10001`, the bus address must be `0x10000` and the byte mask must be `0010`.                                                                              |
 | `mem_stage_tb.cpp`   | We check how the memory stage passes results to writeback, waits for a load and reports memory faults.                     | While RAM is busy, the load must keep writeback invalid. Once RAM returns `0x11223344`, writeback must receive that word on the next rising edge.                               |
 | `dmem_tb.cpp`        | We read the initial RAM contents, write individual byte lanes and make repeated requests.                                  | With a nonzero RAM wait, we also reset the module during a pending write and read the word back to check that it kept its old value.                                            |
-| `cache_array_tb.cpp` | We check word selection, byte updates, reset and replacement in the two-way cache.                                         | One test fills both ways and then reads the first line again. Installing a third line in the same set must evict the second line and keep the first.                            |
+| `cache_array_tb.cpp` | We check word selection, byte updates, reset and replacement in the two-way cache.                                         | One test fills both ways, then asserts `touch_i` after a read hit on the first line to mark it as recently used. Installing a third line in the same set evicts the second. |
 | `cache_bus_tb.cpp`   | We check cache-line refills and write-through stores against a RAM that can delay a reply or return an error.              | For a refill starting at `0x10000`, the bus must read four words in order and keep each address steady until RAM accepts the read.                                              |
