@@ -112,6 +112,17 @@ along the same forwarding and writeback paths as an ALU result.
 
 ## Data memory and cache
 
+### Data memory map
+
+`top.sv` decodes the aligned word address from the LSU. The ranges below list the word addresses
+on that interface.
+
+| Address | Device |
+| --- | --- |
+| `0x00000000` | Read-only trigger. A read returns `trigger` in bit 0. A write reports a data access error. |
+| `0x00000100`–`0x0001FFFC` | Backing RAM, including the histogram region at `0x00000100`–`0x000001FC`. Requests go through `dcache.sv` in cached variants and straight to `dmem.sv` in the other variants. |
+| All other addresses | Unmapped. Accesses report a data access error. |
+
 ### Cache hits, refills and replacement
 
 - **`dcache.sv` controls reads and writes.** On a read hit, the cache returns the word straight

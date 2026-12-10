@@ -15,8 +15,8 @@
 | Name                     | CID      | GitHub username                                                                                       | E-mail                           |
 | ------------------------ | -------- | ----------------------------------------------------------------------------------------------------- | -------------------------------- |
 | Wenze(Lucas) Luo         | 02648513 | [LWZsama](https://github.com/LWZsama)                                                                 | <lucas.luo25@imperial.ac.uk>     |
-| Zeyu(Joey) Liu           |    | [millennialstookallthenames](https://github.com/millennialstookallthenames)                           | <michael.chang25@imperial.ac.uk> |
-| Yui Yeung(Michael) Chang |    | [Miguel314pneum](https://github.com/Miguel314pneum) and [Michael-yyc](https://github.com/Michael-yyc) | <zeyu.liu24@imperial.ac.uk>      |
+| Zeyu(Joey) Liu           |    | [millennialstookallthenames](https://github.com/millennialstookallthenames)                           | <zeyu.liu24@imperial.ac.uk>      |
+| Yui Yeung(Michael) Chang |    | [Miguel314pneum](https://github.com/Miguel314pneum) and [Michael-yyc](https://github.com/Michael-yyc) | <michael.chang25@imperial.ac.uk> |
 
 ## What we built
 
@@ -40,6 +40,13 @@ connect the modules later. We merged our changes into `main` through pull reques
 ran our regression tests on every branch push and on pull requests to `main` or `lab4`, so we could
 see early if a change broke something that used to work. We tagged our CPU releases as we completed
 each stage, from `v1.0.0` to `v5.0.0`.
+
+## Prerequisites
+
+To build and run the tests, install Verilator, a C++17 compiler, Make, GoogleTest, and the RISC-V GNU
+binutils (`riscv64-unknown-elf-*`). The test script uses `pkg-config` to find GoogleTest. If needed,
+set `GTEST_CFLAGS` and `GTEST_LIBS` directly. See the [CI workflow](.github/workflows/ci.yml) for an
+example setup.
 
 ## Quick start
 
