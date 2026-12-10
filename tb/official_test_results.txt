@@ -1,0 +1,41 @@
+Command: VARIANT=<variant> WAIT=0 ./tb/official_tests.sh
+
+Results of running the specified test programs | VARIANT=single WAIT=0
+Program          Expected   Actual   Result
+1_addi_bne.s          254      254   PASS
+2_li_add.s           1000     1000   PASS
+3_lbu_sb.s            300      300   PASS
+4_jal_ret.s            53       53   PASS
+5_pdf.s             15363    15363   PASS
+
+Results of running the specified test programs | VARIANT=single-rv32i WAIT=0
+Program          Expected   Actual   Result
+1_addi_bne.s          254      254   PASS
+2_li_add.s           1000     1000   PASS
+3_lbu_sb.s            300      300   PASS
+4_jal_ret.s            53       53   PASS
+5_pdf.s             15363    15363   PASS
+
+Results of running the specified test programs | VARIANT=pipe-rv32i WAIT=0
+Program          Expected   Actual   Result
+1_addi_bne.s          254      254   PASS
+2_li_add.s           1000     1000   PASS
+3_lbu_sb.s            300      300   PASS
+4_jal_ret.s            53       53   PASS
+5_pdf.s             15363    15363   PASS
+
+Results of running the specified test programs | VARIANT=cache-rv32i WAIT=0
+Program          Expected   Actual   Result
+1_addi_bne.s          254      254   PASS
+2_li_add.s           1000     1000   PASS
+3_lbu_sb.s            300      300   PASS
+4_jal_ret.s            53       53   PASS
+5_pdf.s             15363    15363   PASS
+
+Results of running the specified test programs | VARIANT=cache-rv32im WAIT=0
+Program          Expected   Actual   Result
+1_addi_bne.s          254      254   PASS
+2_li_add.s           1000     1000   PASS
+3_lbu_sb.s            300      300   PASS
+4_jal_ret.s            53       53   PASS
+5_pdf.s             15363    15363   PASS

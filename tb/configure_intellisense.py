@@ -70,6 +70,8 @@ def main():
             raise RuntimeError(f"No compile command found for {source}")
 
         files = [source]
+        if source.name == "f1_tb.cpp":
+            files.extend(sorted((source.parent / "vbuddy").glob("*_vbuddy.cpp")))
         if source.name == "verify.cpp":
             files += [source.parent / "base_testbench.h", source.parent / "testbench.h"]
         for file in files:
