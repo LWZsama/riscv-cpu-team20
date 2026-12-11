@@ -1,4 +1,9 @@
-# Lucas Luo — Personal statement
+# Personal Statement
+
+- Name: Wenze(Lucas) Luo
+- CID: 02648513
+- Github: [LWZsama](https://github.com/LWZsama)
+- E-mail: lucas.luo25@imperial.ac.uk
 
 I worked on decode, CPU control, system integration and verification. My main job was getting
 modules written by three people to behave as one CPU.
@@ -13,6 +18,7 @@ modules written by three people to behave as one CPU.
   [Decoder](https://github.com/LWZsama/riscv-cpu-team20/commit/9a78f747672d5bf99c4b388cd7e24121bc03c1b8),
   [Core extraction](https://github.com/LWZsama/riscv-cpu-team20/commit/823f4fd8f04baa4d8197a7a7c834d4f758cc6aec),
   [Pipeline integration](https://github.com/LWZsama/riscv-cpu-team20/commit/5b5d51567dc1553945a81e77fbe9037669cd94ba)
+
 - **Cache and RV32M.** I wrote the write-through controller that connects Joey’s cache array to
   Michael’s cache bus. I integrated the cache into top.sv, added hit and miss counters, and wrote a
   performance test to compare cached and uncached execution. I also implemented all eight RV32M
@@ -20,6 +26,7 @@ modules written by three people to behave as one CPU.
   paths.
   [Cache and test](https://github.com/LWZsama/riscv-cpu-team20/commit/1d7be0601925a7e79bf866283a2d9954e7135aed),
   [RV32M](https://github.com/LWZsama/riscv-cpu-team20/commit/d7d717c6c7c2eac550efc5521c355eb688ac81e5)
+
 - **Programs and tools.** I wrote the initial F1 assembly, including the pseudo-random delay after
   all eight lights come on. Joey and Michael completed the other routines. I worked on the F1 and
   Gaussian histogram Vbuddy demos and added a runner script that reports the actual final `a0` for
@@ -28,12 +35,14 @@ modules written by three people to behave as one CPU.
   [F1 demo](https://github.com/LWZsama/riscv-cpu-team20/commit/8995b704fa187a0fd94a0e2fd512fe21dfc3c698),
   [PDF demo](https://github.com/LWZsama/riscv-cpu-team20/commit/8d4c6ce4b24d2cd3197d40f501abdc6a2cc7f075),
   [Official test runner](https://github.com/LWZsama/riscv-cpu-team20/commit/a89f20d6bf0cdaaf9aed9b45ad30c56beb04cec7)
+
 - **Verification.** I added tests for instruction retirement, register writes, memory access order
   and fault handling. I also tested whether branch flushing prevents wrong-path stores from reaching
   RAM. These checks helped us verify internal CPU behaviour rather than relying only on the final
   value of `a0`.
   [Memory access and retirement tests](https://github.com/LWZsama/riscv-cpu-team20/commit/a2c67abc80d953673a13af5fffe30bf816f11e80),
   [Branch flushing test](https://github.com/LWZsama/riscv-cpu-team20/commit/b932885d8aeac84b4473cffd58693396ad3b3b49)
+
 - **Development infrastructure.** I set up GitHub Actions CI during Lab 4 and improved our build
   scripts to support five CPU variants and configurable RAM wait cycles. I also used AI to help
   develop a SystemVerilog formatter and IntelliSense configuration for VS Code.
