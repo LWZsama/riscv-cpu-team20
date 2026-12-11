@@ -18,7 +18,7 @@ You can change three things:
 | Option          | What it does                                                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------ |
 | `VARIANT`       | Selects the CPU build. Choose `single`, `single-rv32i`, `pipe-rv32i`, `cache-rv32i` or `cache-rv32im`. |
-| `WAIT`          | Sets the number of extra cycles for each backing RAM access. See [here](../docs/RTL.md#overview).      |
+| `WAIT`          | Sets the number of extra cycles for each backing RAM access. See [here](../rtl/README.md#overview).    |
 | Testbench paths | To run only certain testbenches, list their `.cpp` paths after `./tb/doit.sh`, separated by spaces.    |
 
 ```sh
@@ -32,8 +32,9 @@ VARIANT=cache-rv32i WAIT=2 ./tb/doit.sh tb/tests/dmem_tb.cpp tb/tests/pipe_tb.cp
 ### Reproducing the cache performance results
 
 Run the pipeline testbench with the cache off (`pipe-rv32i`) and on (`cache-rv32i`) at each RAM wait
-setting. `CachePerfTestbench.RepeatedLoads` prints the cycle count, retired instructions, backing RAM
-accesses, and cache hits and misses. Compare the output with the [cache performance table](../rtl/README.md#cache-performance).
+setting. `CachePerfTestbench.RepeatedLoads` prints the cycle count, retired instructions, backing
+RAM accesses, and cache hits and misses. Compare the output with the
+[cache performance table](../rtl/README.md#cache-performance).
 
 ```sh
 VARIANT=pipe-rv32i WAIT=0 ./tb/doit.sh tb/tests/pipe_tb.cpp
@@ -48,8 +49,9 @@ VARIANT=cache-rv32i WAIT=2 ./tb/doit.sh tb/tests/pipe_tb.cpp
 ./tb/official_tests.sh
 ```
 
-This runs the five official assembly programs provided in `tb/asm` on the selected CPU. For each program, the script
-prints the expected value of register `a0` and the value the CPU actually produced.
+This runs the five official assembly programs provided in `tb/asm` on the selected CPU. For each
+program, the script prints the expected value of register `a0` and the value the CPU actually
+produced.
 
 | Program        | Expected `a0` | Measured `a0` |
 | -------------- | ------------: | ------------: |
@@ -64,19 +66,19 @@ variant are in [`tb/official_test_results.txt`](../tb/official_test_results.txt)
 
 ## F1 starting lights
 
-For either Vbuddy demo, plug in the Vbuddy and put its serial port path on the first line
-of `tb/tests/vbuddy/vbuddy.cfg`.
+For either Vbuddy demo, plug in the Vbuddy and put its serial port path on the first line of
+`tb/tests/vbuddy/vbuddy.cfg`.
 
 ```sh
 ./tb/f1_vbuddy.sh
 ```
 
 The script assembles `tb/asm/f1.S` and runs it on the CPU. When the terminal asks you to press the
-Vbuddy knob, press it once. The eight LEDs light up one at a time. Once all eight are on, they
-stay lit for a short delay and then go out together.
+Vbuddy knob, press it once. The eight LEDs light up one at a time. Once all eight are on, they stay
+lit for a short delay and then go out together.
 
-Each bit in the low byte of `a0` controls one LED. The program sets one more bit at each step.
-The testbench sends the new value to the LED bar whenever `a0` changes.
+Each bit in the low byte of `a0` controls one LED. The program sets one more bit at each step. The
+testbench sends the new value to the LED bar whenever `a0` changes.
 
 The recording is also saved in [`assets/f1_vbuddy.mp4`](../assets/f1_vbuddy.mp4).
 
@@ -88,13 +90,13 @@ The recording is also saved in [`assets/f1_vbuddy.mp4`](../assets/f1_vbuddy.mp4)
 ./tb/pdf_vbuddy.sh
 ```
 
-The CPU runs `tb/reference/pdf.s` with samples from `tb/reference/gaussian.mem`. The program
-counts how often each byte value occurs and stops counting when one value has appeared 200 times.
-It then sends 255 counts through `a0`. The Vbuddy screen shows a dotted, roughly bell-shaped
-curve. The horizontal axis is the byte value and the height shows how often it occurred.
+The CPU runs `tb/reference/pdf.s` with samples from `tb/reference/gaussian.mem`. The program counts
+how often each byte value occurs and stops counting when one value has appeared 200 times. It then
+sends 255 counts through `a0`. The Vbuddy screen shows a dotted, roughly bell-shaped curve. The
+horizontal axis is the byte value and the height shows how often it occurred.
 
-The automated test in `tb/tests/pdf_tb.cpp` counts the same samples independently and checks
-each of the 255 values that the CPU produces.
+The automated test in `tb/tests/pdf_tb.cpp` counts the same samples independently and checks each of
+the 255 values that the CPU produces.
 
 <p align="center">
   <img src="../assets/pdf_vbuddy.jpg" alt="Gaussian histogram on the Vbuddy" width="500">
@@ -102,7 +104,8 @@ each of the 255 values that the CPU produces.
 
 ## Testbenches
 
-The files below are in `tb/tests/`. The first four run programs on the whole CPU. The others test individual modules.
+The files below are in `tb/tests/`. The first four run programs on the whole CPU. The others test
+individual modules.
 
 | Testbench            | What we test                                                                                                               | Example from the tests                                                                                                                                                          |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -123,5 +126,5 @@ The files below are in `tb/tests/`. The first four run programs on the whole CPU
 | `lsu_tb.cpp`         | We check how the load/store unit picks bytes from a word, extends a load and reports misaligned accesses.                  | For a byte store at `0x10001`, the bus address must be `0x10000` and the byte mask must be `0010`.                                                                              |
 | `mem_stage_tb.cpp`   | We check how the memory stage passes results to writeback, waits for a load and reports memory faults.                     | While RAM is busy, the load must keep writeback invalid. Once RAM returns `0x11223344`, writeback must receive that word on the next rising edge.                               |
 | `dmem_tb.cpp`        | We read the initial RAM contents, write individual byte lanes and make repeated requests.                                  | With a nonzero RAM wait, we also reset the module during a pending write and read the word back to check that it kept its old value.                                            |
-| `cache_array_tb.cpp` | We check word selection, byte updates, reset and replacement in the two-way cache.                                         | One test fills both ways, then asserts `touch_i` after a read hit on the first line to mark it as recently used. Installing a third line in the same set evicts the second. |
+| `cache_array_tb.cpp` | We check word selection, byte updates, reset and replacement in the two-way cache.                                         | One test fills both ways, then asserts `touch_i` after a read hit on the first line to mark it as recently used. Installing a third line in the same set evicts the second.     |
 | `cache_bus_tb.cpp`   | We check cache-line refills and write-through stores against a RAM that can delay a reply or return an error.              | For a refill starting at `0x10000`, the bus must read four words in order and keep each address steady until RAM accepts the read.                                              |
